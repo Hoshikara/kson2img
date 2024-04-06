@@ -1,14 +1,22 @@
 import { readFileSync, writeFileSync } from 'fs';
 import * as kson from '../kson-ts/types';
 import * as ksonImpl from '../kson-ts/impl';
-
+import { Measure } from './types';
+import {
+	CANVAS_HEIGHT,
+	COL_HEIGHT,
+	SCALE_FACTOR,
+	generateMeasureData,
+	generateLaneHeights,
+	scaleChartPulses,
+} from './utils';
 import {
 	createCanvas,
 	type Canvas,
 	type CanvasRenderingContext2D,
 } from 'canvas';
 
-// TODO: Note objects not being drawn correctly
+// TODO: Note objects not being drawn in the correct order
 enum LayerOrder {
 	BTShort,
 	FXLong,
@@ -20,28 +28,14 @@ enum LayerOrder {
 	MAX,
 }
 
-interface Measure {
-	start: kson.Pulse;
-	end: kson.Pulse;
-	col: number;
-	colStart: number;
-	length: kson.Pulse;
-	// bpm: number;
-	n: number;
-	d: number;
-}
-
-// kson.PULSE_RESOLUTION is a bit too high for 1:1 pixel mapping
-const SCALE_FACTOR = 0.25;
-
 const COL_WIDTH = 97;
 let CANVAS_WIDTH = COL_WIDTH;
-const COL_HEIGHT = kson.PULSE_RESOLUTION * SCALE_FACTOR * 4;
-const CANVAS_HEIGHT = COL_HEIGHT + 16;
+
 const layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][] = [];
 const measureData: Measure[] = [];
+const laneHeightsByCol: { [col: number]: number } = {};
 
-function drawLaserLanes(ctx: CanvasRenderingContext2D) {
+function drawLaserLanes(ctx: CanvasRenderingContext2D, h: number) {
 	const leftGrad = ctx.createLinearGradient(23, 0, 28, 0);
 	const rightGrad = ctx.createLinearGradient(69, 0, 74, 0);
 
@@ -55,22 +49,22 @@ function drawLaserLanes(ctx: CanvasRenderingContext2D) {
 
 	ctx.fillStyle = leftGrad;
 	ctx.beginPath();
-	ctx.fillRect(23, 0, 5, CANVAS_HEIGHT);
+	ctx.fillRect(23, 0, 5, h);
 
-	ctx.fillStyle = 'rgb(30, 105, 120)';
+	ctx.fillStyle = 'rgb(10, 85, 100)';
 	ctx.beginPath();
-	ctx.rect(22, 0, 1, CANVAS_HEIGHT);
-	ctx.rect(28, 0, 1, CANVAS_HEIGHT);
+	ctx.rect(22, 0, 1, h);
+	ctx.rect(28, 0, 1, h);
 	ctx.fill();
 
 	ctx.fillStyle = rightGrad;
 	ctx.beginPath();
-	ctx.fillRect(69, 0, 5, CANVAS_HEIGHT);
+	ctx.fillRect(69, 0, 5, h);
 
-	ctx.fillStyle = 'rgb(130, 50, 90)';
+	ctx.fillStyle = 'rgb(110, 30, 70)';
 	ctx.beginPath();
-	ctx.rect(68, 0, 1, CANVAS_HEIGHT);
-	ctx.rect(74, 0, 1, CANVAS_HEIGHT);
+	ctx.rect(68, 0, 1, h);
+	ctx.rect(74, 0, 1, h);
 	ctx.fill();
 }
 
@@ -80,16 +74,18 @@ function drawLanes(numColumns: number) {
 	ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
 	for (let i = 0; i < numColumns; i++) {
-		ctx.save();
-		ctx.translate(i * COL_WIDTH, 0);
+		const h = (laneHeightsByCol[i] ?? CANVAS_HEIGHT) + 8 + 8;
 
-		drawLaserLanes(ctx);
+		ctx.save();
+		ctx.translate(i * COL_WIDTH, CANVAS_HEIGHT - h);
+
+		drawLaserLanes(ctx, h);
 
 		ctx.fillStyle = 'rgb(50, 50, 50)';
 
 		for (let i = 0; i < 3; i++) {
 			ctx.beginPath();
-			ctx.rect(38 + i * 10, 0, 1, CANVAS_HEIGHT + 16);
+			ctx.rect(38 + i * 10, 0, 1, h);
 			ctx.fill();
 		}
 
@@ -105,7 +101,6 @@ function drawMeasures() {
 	ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
 	ctx.font = 'bold 12px monospace';
-	ctx.textAlign = 'right';
 	ctx.textBaseline = 'bottom';
 
 	for (let i = 0; i < measureData.length; i++) {
@@ -132,8 +127,24 @@ function drawMeasures() {
 			ctx.fill();
 		}
 
+		if (measureData[i + 1] && measureData[i + 1].col !== measure.col) {
+			ctx.fillStyle = 'rgb(150, 150, 150)';
+			ctx.beginPath();
+			ctx.rect(x + 29, y - beatHeight * measure.n, 39, 1);
+			ctx.fill();
+		}
+
+		ctx.textAlign = 'right';
 		ctx.fillStyle = 'rgb(255, 255, 255)';
 		ctx.fillText((i + 1).toString().padStart(2, '0'), x + 22, y + 5);
+
+		if (measure.bpm) {
+			ctx.textAlign = 'left';
+			ctx.fillStyle = 'rgb(0, 255, 0)';
+			ctx.fillText(`${measure.bpm}`, x + 76, y + 5);
+		}
+
+		// TODO: Draw time signature changes
 
 		y -= measure.length;
 	}
@@ -163,10 +174,7 @@ function drawNotes(
 			}
 
 			const measure = getMeasureForPulse(pulse);
-			const relPulse = pulse - measure.colStart;
-			// if (j === 0) {
-			// 	console.log(pulse, relPulse, measure.col);
-			// }
+			const relPulse = pulse - measure.colStartPulse;
 			const ry = y - relPulse - h;
 			const x = COL_WIDTH * measure.col + 29 + j * (isFx ? 20 : 10);
 
@@ -223,121 +231,12 @@ function drawNotes(
 
 function getMeasureForPulse(pulse: kson.Pulse): Measure {
 	for (let i = 0; i < measureData.length; i++) {
-		if (pulse < measureData[i].end) {
+		if (pulse < measureData[i].endPulse) {
 			return measureData[i];
 		}
 	}
 
 	return measureData[0];
-}
-
-function generateMeasureData(chart: ksonImpl.Chart) {
-	const timeSigs = chart.beat.time_sig;
-	let timeSig = timeSigs[0];
-	let start = 0;
-	let col = 0;
-	// Col start is the starting pulse of the first measure
-	// of the current column
-	let colStart = 0;
-	// For keeping track of the current column height
-	let accumulator = 0;
-
-	// @ts-ignore
-	for (let i = 0; i < chart.impl.endMeasure; i++) {
-		// Add 1 here because measure indices are 1-based
-		timeSig = timeSigs.find((timeSig) => timeSig[0] === i + 1) ?? timeSig;
-
-		const length =
-			kson.PULSE_RESOLUTION * (timeSig[1][0] / timeSig[1][1]) * SCALE_FACTOR;
-
-		if (accumulator + length > CANVAS_HEIGHT) {
-			accumulator = 0;
-			col++;
-			// We moved columns so we need to update the column start
-			colStart = start;
-		}
-
-		measureData.push({
-			start,
-			end: start + length,
-			col,
-			colStart,
-			length: length,
-			n: timeSig[1][0],
-			d: timeSig[1][1],
-		});
-
-		accumulator += length;
-		start += length;
-	}
-}
-
-function scaleChartPulses(chart: ksonImpl.Chart) {
-	chart.beat.bpm.forEach((entry: kson.ByPulse<number>) => {
-		entry[0] *= SCALE_FACTOR;
-	});
-
-	if (chart.note?.bt) {
-		chart.note.bt.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
-				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
-				} else {
-					lane[i] = note * SCALE_FACTOR;
-				}
-			});
-		});
-	}
-
-	if (chart.note?.fx) {
-		chart.note.fx.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
-				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
-				} else {
-					lane[i] = note * SCALE_FACTOR;
-				}
-			});
-		});
-	}
-
-	if (chart.note?.laser) {
-		chart.note.laser.forEach((side) => {
-			side.forEach((section: kson.LaserSection) => {
-				section[0] *= SCALE_FACTOR;
-
-				section[1].forEach((segment: kson.GraphSectionPoint) => {
-					segment[0] *= SCALE_FACTOR;
-				});
-			});
-		});
-	}
-}
-
-function getMostCommonBpm(
-	bpmInfo: kson.ByPulse<number>[],
-	endMeasure: number
-): number {
-	const pulseLenPerBpm: { [bpm: number]: number } = {};
-	const lastPulse = endMeasure * kson.PULSE_RESOLUTION;
-
-	if (bpmInfo.length === 1) {
-		return bpmInfo[0][1];
-	}
-
-	bpmInfo.forEach(([pulse, bpm], i) => {
-		if (pulseLenPerBpm[bpm] === undefined) {
-			pulseLenPerBpm[bpm] = 0;
-		}
-
-		pulseLenPerBpm[bpm] += (bpmInfo[i + 1]?.[0] ?? lastPulse) - pulse;
-	});
-
-	return Number(
-		Object.entries(pulseLenPerBpm).reduce((a, b) => (a[1] > b[1] ? a : b))[0]
-	);
 }
 
 function main() {
@@ -351,8 +250,8 @@ function main() {
 	const ctx: CanvasRenderingContext2D = canvas.getContext('2d');
 
 	scaleChartPulses(chart);
-	generateMeasureData(chart);
-	console.log(measureData);
+	generateMeasureData(measureData, chart);
+	generateLaneHeights(laneHeightsByCol, measureData);
 
 	for (let i: LayerOrder = 0; i < LayerOrder.MAX; i++) {
 		const canvas = createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
