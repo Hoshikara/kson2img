@@ -2,3 +2,5 @@ node_modules
 sandbox
 *.js
 TODO.md
+output
+*.json

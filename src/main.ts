@@ -29,7 +29,6 @@ const LASER_COLORS = ['rgba(60, 180, 255, 0.5)', 'rgba(255, 80, 180, 0.5)'];
 let CANVAS_HEIGHT = 768;
 let SCALE_FACTOR = 0.2;
 
-// TODO: Note objects not being drawn in the correct order
 enum LayerOrder {
 	Lane,
 	Measure,
@@ -128,6 +127,21 @@ function generateMeasureData(measureData: Measure[], chart: Chart) {
 	}
 }
 
+// To simplify drawing, convert laser positions which are percetanges [0, 1]
+// to pixel positions for the track
+function convertLaserPositions(lasers: [LaserSection[], LaserSection[]]) {
+	lasers.forEach((side) => {
+		side.forEach(([_, segments, wideVal]) => {
+			const TRACK_WIDTH = wideVal === 1 ? 46 : 92;
+
+			segments.forEach((segment) => {
+				segment[1][0] = segment[1][0] * TRACK_WIDTH;
+				segment[1][1] = segment[1][1] * TRACK_WIDTH;
+			});
+		});
+	});
+}
+
 // Canvas has a maximum height of 32767
 // So we need to scale the chart down if it exceeds this height
 function setScale(chart: Chart) {
@@ -162,6 +176,9 @@ class ChartRenderer {
 		setScale(this.chart);
 		scaleChartPulses(this.chart);
 		generateMeasureData(this.measureData, this.chart);
+		convertLaserPositions(
+			(this.chart.note?.laser ?? [[], []]) as [LaserSection[], LaserSection[]]
+		);
 
 		this.canvas = createCanvas(CANVAS_WIDTH, getCanvasHeight(this.measureData));
 		this.ctx = this.canvas.getContext('2d');
@@ -226,7 +243,7 @@ class ChartRenderer {
 		writeFileSync(`output/${this.name}_v.png`, this.canvas.toBuffer());
 
 		const numCols = Math.ceil(this.chart.impl.endMeasure / 4);
-		const canvas = createCanvas(CANVAS_WIDTH * numCols, CANVAS_HEIGHT);
+		const canvas = createCanvas(CANVAS_WIDTH * numCols, CANVAS_HEIGHT + 32);
 		const ctx = canvas.getContext('2d');
 		const img = new Image();
 		img.src = `output/${this.name}_v.png`;
@@ -247,7 +264,7 @@ class ChartRenderer {
 					CANVAS_WIDTH,
 					height + 38,
 					x * CANVAS_WIDTH,
-					CANVAS_HEIGHT - height,
+					CANVAS_HEIGHT - height + 16,
 					CANVAS_WIDTH,
 					height
 				);
@@ -268,7 +285,7 @@ class ChartRenderer {
 			CANVAS_WIDTH,
 			height + 38,
 			x * CANVAS_WIDTH,
-			CANVAS_HEIGHT - height,
+			CANVAS_HEIGHT - height + 16,
 			CANVAS_WIDTH,
 			height
 		);
@@ -460,27 +477,29 @@ class ChartRenderer {
 		const LASER_WIDTH = 8;
 		const HALF_LASER = LASER_WIDTH * 0.5;
 		const SLAM_HEIGHT = 6;
-		const END_HEIGHT = 4;
-		const y = this.canvas.height - 14;
+		const SLAM_END_HEIGHT = 4;
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 		ctx.globalCompositeOperation = 'lighten';
 
+		let sectNum = 1;
+
 		laserSections.forEach(([startPulse, segments, wideVal], sectionNum) => {
-			const startX = wideVal === 1 ? 35.5 : 12.5;
-			const width = wideVal === 1 ? 46 : 92;
-
 			ctx.save();
-			ctx.translate(0, y - startPulse);
+			ctx.translate(
+				wideVal === 1 ? 35.5 : 12.5,
+				this.canvas.height - 14 - startPulse
+			);
 
-			segments.forEach(([currPulse, currPos], i) => {
-				const isSlam = currPos[0] !== currPos[1];
+			segments.forEach((segment, i) => {
+				const p1 = segment[1];
+				const isSlam = p1[0] !== p1[1];
 				const nextSegment = segments[i + 1];
-				let drawNext = true;
+				let y1 = segment[0];
 
 				// Laser entry
-				if (currPulse === 0) {
-					const x = startX + currPos[0] * width;
+				if (y1 === 0) {
+					const x = p1[0];
 
 					ctx.fillStyle = 'rgb(255, 255, 155)';
 					ctx.beginPath();
@@ -498,109 +517,94 @@ class ChartRenderer {
 				ctx.beginPath();
 
 				if (isSlam) {
-					let x1 = startX + currPos[0] * width;
-					let x2 = startX + currPos[1] * width;
-					const dir = currPos[0] < currPos[1] ? 1 : -1;
+					let x1 = p1[0];
+					let x2 = p1[1];
+					// 1 = LTR, -1 = RTL
+					const dir = p1[0] < p1[1] ? 1 : -1;
+					const offset = HALF_LASER * dir;
+					const nextNextSegment = segments[i + 2];
+					const isShapedSlam = [2, 4, 5].includes(laserExtras[sectionNum][i]);
 
 					ctx.fillStyle = color;
 					ctx.beginPath();
 
-					// Cringe
-					if (
-						(nextSegment &&
-							segments[i + 2] &&
-							laserExtras[sectionNum][i] === 2) ||
-						laserExtras[sectionNum][i] === 4
-					) {
-						const nextPos = nextSegment[1];
-						const nextNextPos = segments[i + 2][1];
+					// Pretty much guaranteed that shaped slams have at least 2 segments after it
+					if (isShapedSlam && nextSegment && nextNextSegment) {
+						const p2 = nextSegment[1];
+						const p3 = nextNextSegment[1];
 
-						if (dir === 1) {
-							// Left to right
-							if (nextPos[0] > currPos[1]) {
-								// Convex
-								ctx.moveTo(
-									startX + currPos[0] * width - HALF_LASER,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + nextNextPos[0] * width - HALF_LASER + 0.25,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[1] * width - HALF_LASER + 0.25,
-									-currPulse
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width - HALF_LASER,
-									-currPulse
-								);
-							} else {
-								// Pointy
-								ctx.moveTo(
-									startX + currPos[0] * width - HALF_LASER,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + nextNextPos[0] * width - HALF_LASER + 0.25,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[1] * width - HALF_LASER + 0.25,
-									-currPulse
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width - HALF_LASER,
-									-currPulse
-								);
-							}
+						// Straight segment follows the slam
+						if (p1[1] === p2[0]) {
+							const offset = HALF_LASER * dir;
+
+							ctx.moveTo(p1[0] - offset, -y1 - SLAM_HEIGHT);
+							ctx.lineTo(p2[0] - offset, -y1 - SLAM_HEIGHT);
+							ctx.lineTo(p2[0] - offset, -y1);
+							ctx.lineTo(p1[0] - offset, -y1);
 						} else {
-							// Right to left
-							if (nextPos[0] < currPos[1]) {
-								// Convex
-								ctx.moveTo(
-									startX + nextNextPos[0] * width + HALF_LASER - 0.25,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width + HALF_LASER,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width + HALF_LASER,
-									-currPulse
-								);
-								ctx.lineTo(
-									startX + currPos[1] * width + HALF_LASER - 0.25,
-									-currPulse
-								);
-							} else {
-								// Pointy
-								ctx.moveTo(
-									startX + nextNextPos[0] * width + HALF_LASER - 0.25,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width + HALF_LASER,
-									-currPulse - SLAM_HEIGHT
-								);
-								ctx.lineTo(
-									startX + currPos[0] * width + HALF_LASER,
-									-currPulse
-								);
-								ctx.lineTo(
-									startX + currPos[1] * width + HALF_LASER - 0.25,
-									-currPulse
-								);
+							if (dir === 1) {
+								// Left to right
+								// 	if (nextPos[0] > currPos[1]) {
+								// 		// Convex
+								// 		ctx.moveTo(
+								// 			currPos[0] - HALF_LASER,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(
+								// 			nextNextPos[0] - HALF_LASER + 0.25,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(currPos[1] - HALF_LASER + 0.25, -currPulse);
+								// 		ctx.lineTo(currPos[0] - HALF_LASER, -currPulse);
+								// 	} else {
+								// 		// Pointy
+								// 		ctx.moveTo(
+								// 			currPos[0] - HALF_LASER,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(
+								// 			nextNextPos[0] - HALF_LASER + 0.25,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(currPos[1] - HALF_LASER + 0.25, -currPulse);
+								// 		ctx.lineTo(currPos[0] - HALF_LASER, -currPulse);
+								// 	}
+								// } else {
+								// 	// Right to left
+								// 	if (nextPos[0] < currPos[1]) {
+								// 		// Convex
+								// 		ctx.moveTo(
+								// 			nextNextPos[0] + HALF_LASER - 0.25,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(
+								// 			currPos[0] + HALF_LASER,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(currPos[0] + HALF_LASER, -currPulse);
+								// 		ctx.lineTo(currPos[1] + HALF_LASER - 0.25, -currPulse);
+								// 	} else {
+								// 		// Pointy
+								// 		ctx.moveTo(
+								// 			nextNextPos[0] + HALF_LASER - 0.25,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(
+								// 			currPos[0] + HALF_LASER,
+								// 			-currPulse - SLAM_HEIGHT
+								// 		);
+								// 		ctx.lineTo(currPos[0] + HALF_LASER, -currPulse);
+								// 		ctx.lineTo(currPos[1] + HALF_LASER - 0.25, -currPulse);
 							}
 						}
 					} else {
 						// Points move clockwise starting from the top-left
-						ctx.moveTo(x1 - HALF_LASER * dir, -currPulse - SLAM_HEIGHT);
-						ctx.lineTo(x2 + HALF_LASER * dir, -currPulse - SLAM_HEIGHT);
-						ctx.lineTo(x2 + HALF_LASER * dir, -currPulse);
-						ctx.lineTo(x1 - HALF_LASER * dir, -currPulse);
-						currPulse += SLAM_HEIGHT;
+						ctx.moveTo(x1 - offset, -y1 - SLAM_HEIGHT);
+						ctx.lineTo(x2 + offset, -y1 - SLAM_HEIGHT);
+						ctx.lineTo(x2 + offset, -y1);
+						ctx.lineTo(x1 - offset, -y1);
+
+						y1 += SLAM_HEIGHT;
 					}
 
 					ctx.closePath();
@@ -608,46 +612,45 @@ class ChartRenderer {
 				}
 
 				if (nextSegment && i + 1 !== segments.length) {
-					const [nextPulse, nextPos] = nextSegment;
-					let x1 = startX + (isSlam ? currPos[1] : currPos[0]) * width;
-					let x2 = startX + nextPos[0] * width;
+					const [y2, p2] = nextSegment;
+					let x1 = isSlam ? p1[1] : p1[0];
+					let x2 = p2[0];
 
 					// Straight segment
-					if (currPos[1] === nextPos[0]) {
-						x1 = startX + currPos[1] * width;
-						x2 = startX + nextPos[0] * width;
+					if (p1[1] === p2[0]) {
+						x1 = p1[1];
+						x2 = p2[0];
 					}
 
 					ctx.fillStyle = color;
 					ctx.beginPath();
-					ctx.moveTo(x2 - HALF_LASER, -nextPulse);
-					ctx.lineTo(x2 + HALF_LASER, -nextPulse);
-					ctx.lineTo(x1 + HALF_LASER, -currPulse);
-					ctx.lineTo(x1 - HALF_LASER, -currPulse);
+					ctx.moveTo(x2 - HALF_LASER, -y2);
+					ctx.lineTo(x2 + HALF_LASER, -y2);
+					ctx.lineTo(x1 + HALF_LASER, -y1);
+					ctx.lineTo(x1 - HALF_LASER, -y1);
 					ctx.closePath();
 					ctx.fill();
 				}
 
+				// Draw the slam end
 				if (isSlam && i === segments.length - 1) {
-					// Draw the slam end
-					const x = startX + currPos[1] * width;
-
 					ctx.fillStyle = color;
 					ctx.beginPath();
-					ctx.moveTo(x - HALF_LASER, -currPulse - END_HEIGHT);
-					ctx.lineTo(x + HALF_LASER, -currPulse - END_HEIGHT);
-					ctx.lineTo(x + HALF_LASER, -currPulse);
-					ctx.lineTo(x - HALF_LASER, -currPulse);
+					ctx.moveTo(p1[1] - HALF_LASER, -y1 - SLAM_END_HEIGHT);
+					ctx.lineTo(p1[1] + HALF_LASER, -y1 - SLAM_END_HEIGHT);
+					ctx.lineTo(p1[1] + HALF_LASER, -y1);
+					ctx.lineTo(p1[1] - HALF_LASER, -y1);
 					ctx.closePath();
 					ctx.fill();
 				}
 			});
 
 			ctx.restore();
+			sectNum++;
 		});
 	}
 }
 
-const chartRenderer = new ChartRenderer('code0.json');
+const chartRenderer = new ChartRenderer('fargone.json');
 
 chartRenderer.render();
