@@ -12,12 +12,20 @@ import {
 interface Chart extends ksonImpl.Chart {
 	impl: {
 		endMeasure: number;
+		laserExtras: [number[][], number[][]];
 	};
 }
 
+type LaserSection = [y: kson.Pulse, v: GraphSectionPoint[], w: number];
+
+type GraphSectionPoint = [
+	ry: kson.Pulse,
+	v: kson.GraphValue,
+	curve: kson.GraphCurveValue
+];
+
 const CANVAS_WIDTH = 117;
-const LASER_COLORS = ['rgb(100,155,255)', 'rgb(255,100,100)'];
-const TRACK_WIDTH = 53;
+const LASER_COLORS = ['rgba(60, 180, 255, 0.5)', 'rgba(255, 80, 180, 0.5)'];
 let CANVAS_HEIGHT = 768;
 let SCALE_FACTOR = 0.2;
 
@@ -27,9 +35,9 @@ enum LayerOrder {
 	Measure,
 	FXLong,
 	BTLong,
+	Laser,
 	FXShort,
 	BTShort,
-	Laser,
 	MAX,
 }
 
@@ -162,6 +170,8 @@ class ChartRenderer {
 			const canvas = createCanvas(CANVAS_WIDTH, this.canvas.height);
 			this.layers.push([canvas, canvas.getContext('2d')]);
 		}
+
+		writeFileSync('output.json', JSON.stringify(this.chart, null, 2));
 	}
 
 	render() {
@@ -172,14 +182,14 @@ class ChartRenderer {
 		this.drawLane();
 		this.drawMeasures();
 
-		for (let i = LayerOrder.FXLong; i < LayerOrder.Laser; i++) {
+		for (let i = LayerOrder.FXLong; i <= LayerOrder.BTLong; i++) {
 			const layer = this.layers[i];
-			const isFx = i === LayerOrder.FXLong || i === LayerOrder.FXShort;
+			const isFx = i === LayerOrder.FXLong;
 
 			if (isFx) {
-				this.drawNotes(layer[1], this.chart.note?.fx ?? [], isFx);
+				this.drawNotes(layer[1], this.chart.note?.fx ?? [], isFx, true, false);
 			} else {
-				this.drawNotes(layer[1], this.chart.note?.bt ?? [], isFx);
+				this.drawNotes(layer[1], this.chart.note?.bt ?? [], isFx, true, false);
 			}
 		}
 
@@ -188,9 +198,21 @@ class ChartRenderer {
 
 			this.drawLasers(
 				layer[1],
-				this.chart.note?.laser?.[i] ?? [],
+				(this.chart.note?.laser?.[i] ?? []) as LaserSection[],
+				this.chart.impl.laserExtras[i],
 				LASER_COLORS[i]
 			);
+		}
+
+		for (let i = LayerOrder.FXShort; i <= LayerOrder.BTShort; i++) {
+			const layer = this.layers[i];
+			const isFx = i === LayerOrder.FXShort;
+
+			if (isFx) {
+				this.drawNotes(layer[1], this.chart.note?.fx ?? [], isFx, false, true);
+			} else {
+				this.drawNotes(layer[1], this.chart.note?.bt ?? [], isFx, false, true);
+			}
 		}
 
 		this.layers.forEach((layer) => {
@@ -354,7 +376,9 @@ class ChartRenderer {
 	drawNotes(
 		ctx: CanvasRenderingContext2D,
 		notes: (kson.Pulse | kson.ButtonNote)[][],
-		isFx?: boolean
+		isFx?: boolean,
+		onlyLongs?: boolean,
+		onlyShorts?: boolean
 	) {
 		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
@@ -377,32 +401,34 @@ class ChartRenderer {
 				ctx.beginPath();
 
 				if (isLong) {
-					if (isFx) {
-						const grad = ctx.createLinearGradient(x, 0, x + 19, 0);
+					if (!onlyShorts) {
+						if (isFx) {
+							const grad = ctx.createLinearGradient(x, 0, x + 19, 0);
 
-						grad.addColorStop(0, 'rgb(240, 140, 80)');
-						grad.addColorStop(0.3, 'rgb(120, 65, 30)');
-						grad.addColorStop(0.45, 'rgb(120, 65, 30)');
-						grad.addColorStop(0.5, 'rgb(120, 80, 40)');
-						grad.addColorStop(0.55, 'rgb(120, 65, 30)');
-						grad.addColorStop(0.7, 'rgb(120, 65, 30)');
-						grad.addColorStop(1, 'rgb(240, 140, 80)');
+							grad.addColorStop(0, 'rgb(240, 140, 80)');
+							grad.addColorStop(0.3, 'rgb(120, 65, 30)');
+							grad.addColorStop(0.45, 'rgb(120, 65, 30)');
+							grad.addColorStop(0.5, 'rgb(120, 80, 40)');
+							grad.addColorStop(0.55, 'rgb(120, 65, 30)');
+							grad.addColorStop(0.7, 'rgb(120, 65, 30)');
+							grad.addColorStop(1, 'rgb(240, 140, 80)');
 
-						ctx.fillStyle = grad;
-						ctx.fillRect(x, y, 19, h);
-					} else {
-						const grad = ctx.createLinearGradient(x + 1, 0, x + 8, 0);
+							ctx.fillStyle = grad;
+							ctx.fillRect(x, y, 19, h);
+						} else {
+							const grad = ctx.createLinearGradient(x + 1, 0, x + 8, 0);
 
-						grad.addColorStop(0, 'rgb(60, 90, 120)');
-						grad.addColorStop(0.2, 'rgb(220, 240, 240)');
-						grad.addColorStop(0.5, 'rgb(190, 200, 210)');
-						grad.addColorStop(0.8, 'rgb(220, 240, 240)');
-						grad.addColorStop(1, 'rgb(60, 90, 120)');
+							grad.addColorStop(0, 'rgb(60, 90, 120)');
+							grad.addColorStop(0.2, 'rgb(220, 240, 240)');
+							grad.addColorStop(0.5, 'rgb(190, 200, 210)');
+							grad.addColorStop(0.8, 'rgb(220, 240, 240)');
+							grad.addColorStop(1, 'rgb(60, 90, 120)');
 
-						ctx.fillStyle = grad;
-						ctx.fillRect(x + 1, y, 7, h);
+							ctx.fillStyle = grad;
+							ctx.fillRect(x + 1, y, 7, h);
+						}
 					}
-				} else {
+				} else if (!onlyLongs) {
 					if (isFx) {
 						const grad = ctx.createLinearGradient(x + 1, 0, x + 17, 0);
 
@@ -427,102 +453,193 @@ class ChartRenderer {
 
 	drawLasers(
 		ctx: CanvasRenderingContext2D,
-		laserSections: kson.LaserSection[],
+		laserSections: LaserSection[],
+		laserExtras: number[][],
 		color: string
 	) {
 		const LASER_WIDTH = 8;
-		const SEGMENT_HEIGHT = 6;
+		const HALF_LASER = LASER_WIDTH * 0.5;
 		const SLAM_HEIGHT = 6;
-		const END_HEIGHT = 6;
-		const TRACK_WIDTH = 46;
+		const END_HEIGHT = 4;
 		const y = this.canvas.height - 14;
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-		// ctx.globalCompositeOperation = 'screen';
+		ctx.globalCompositeOperation = 'lighten';
 
-		laserSections.forEach(([startPulse, segments, wideVal]) => {
-			const isWide = wideVal === 2;
-			let isHead = true;
+		laserSections.forEach(([startPulse, segments, wideVal], sectionNum) => {
+			const startX = wideVal === 1 ? 35.5 : 12.5;
+			const width = wideVal === 1 ? 46 : 92;
 
 			ctx.save();
 			ctx.translate(0, y - startPulse);
 
-			segments.forEach((startSegment, i) => {
-				if (Array.isArray(startSegment[1])) {
-					// @ts-ignore
-					const nextPos: kson.GraphValue =
-						(segments[i + 1] && segments[i + 1][1]) || null;
+			segments.forEach(([currPulse, currPos], i) => {
+				const isSlam = currPos[0] !== currPos[1];
+				const nextSegment = segments[i + 1];
+				let drawNext = true;
 
-					if (nextPos) {
-						const [currPulse, currPos, curve] = startSegment;
-						const smallerSegments: kson.GraphSectionPoint[] = [];
-						// We'll see if we need to go smaller
-						const pulseStep = (segments[i + 1][0] - currPulse) / 8;
-						const pos0Step = (nextPos[0] - currPos[0]) / 8;
-						const pos1Step = (nextPos[1] - currPos[1]) / 8;
+				// Laser entry
+				if (currPulse === 0) {
+					const x = startX + currPos[0] * width;
 
-						for (let j = 0; j < 8; j++) {
-							smallerSegments.push([
-								currPulse + j * pulseStep,
-								[currPos[0] + j * pos0Step, currPos[1] + j * pos1Step],
-								curve,
-							]);
+					ctx.fillStyle = 'rgb(255, 255, 155)';
+					ctx.beginPath();
+					ctx.fillRect(x - HALF_LASER, 0, LASER_WIDTH, 1.5);
+					ctx.strokeStyle = color;
+					ctx.lineWidth = 2;
+					ctx.beginPath();
+					ctx.moveTo(x - HALF_LASER + 0.5, 7);
+					ctx.lineTo(x + 0.5, 3);
+					ctx.lineTo(x + HALF_LASER + 0.5, 7);
+					ctx.stroke();
+				}
+
+				ctx.fillStyle = color;
+				ctx.beginPath();
+
+				if (isSlam) {
+					let x1 = startX + currPos[0] * width;
+					let x2 = startX + currPos[1] * width;
+					const dir = currPos[0] < currPos[1] ? 1 : -1;
+
+					ctx.fillStyle = color;
+					ctx.beginPath();
+
+					// Cringe
+					if (
+						(nextSegment &&
+							segments[i + 2] &&
+							laserExtras[sectionNum][i] === 2) ||
+						laserExtras[sectionNum][i] === 4
+					) {
+						const nextPos = nextSegment[1];
+						const nextNextPos = segments[i + 2][1];
+
+						if (dir === 1) {
+							// Left to right
+							if (nextPos[0] > currPos[1]) {
+								// Convex
+								ctx.moveTo(
+									startX + currPos[0] * width - HALF_LASER,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + nextNextPos[0] * width - HALF_LASER + 0.25,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[1] * width - HALF_LASER + 0.25,
+									-currPulse
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width - HALF_LASER,
+									-currPulse
+								);
+							} else {
+								// Pointy
+								ctx.moveTo(
+									startX + currPos[0] * width - HALF_LASER,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + nextNextPos[0] * width - HALF_LASER + 0.25,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[1] * width - HALF_LASER + 0.25,
+									-currPulse
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width - HALF_LASER,
+									-currPulse
+								);
+							}
+						} else {
+							// Right to left
+							if (nextPos[0] < currPos[1]) {
+								// Convex
+								ctx.moveTo(
+									startX + nextNextPos[0] * width + HALF_LASER - 0.25,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width + HALF_LASER,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width + HALF_LASER,
+									-currPulse
+								);
+								ctx.lineTo(
+									startX + currPos[1] * width + HALF_LASER - 0.25,
+									-currPulse
+								);
+							} else {
+								// Pointy
+								ctx.moveTo(
+									startX + nextNextPos[0] * width + HALF_LASER - 0.25,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width + HALF_LASER,
+									-currPulse - SLAM_HEIGHT
+								);
+								ctx.lineTo(
+									startX + currPos[0] * width + HALF_LASER,
+									-currPulse
+								);
+								ctx.lineTo(
+									startX + currPos[1] * width + HALF_LASER - 0.25,
+									-currPulse
+								);
+							}
 						}
-
-						smallerSegments.forEach(([pulse, pos, curve]) => {
-							// @ts-ignore
-							const isSlam = pos[0] !== pos[1];
-							// @ts-ignore
-							const pos0 = 32 + pos[0] * TRACK_WIDTH;
-							// @ts-ignore
-							const pos1 = 32 + pos[0] * TRACK_WIDTH;
-							const sx = pos1;
-							let sy = -pulse;
-
-							if (isHead) {
-								ctx.beginPath();
-								ctx.fillStyle = color;
-								ctx.fillRect(pos0 - 1, -6, LASER_WIDTH, 6);
-								ctx.fillStyle = 'rgb(0, 255, 0)';
-								ctx.fillRect(pos0 - 1, 0, LASER_WIDTH - 2, 2);
-							}
-
-							ctx.beginPath();
-							ctx.fillStyle = color;
-
-							// if (isSlam) {
-							// 	sy -= SLAM_HEIGHT;
-
-							// 	// Either left to right or right to left
-							// 	if (pos[0] < pos[1]) {
-							// 		ctx.moveTo(sx + LASER_WIDTH, sy);
-							// 		ctx.lineTo(pos1 + LASER_WIDTH, 0);
-							// 		ctx.lineTo(pos0, 0);
-							// 		ctx.lineTo(pos0, sy);
-							// 	} else {
-							// 		ctx.moveTo(sx + LASER_WIDTH, sy);
-							// 		ctx.lineTo(pos0 + LASER_WIDTH, sy);
-							// 		ctx.lineTo(pos0 + LASER_WIDTH, 0);
-							// 		ctx.lineTo(pos1 + LASER_WIDTH, 0);
-							// 	}
-							// }
-
-							ctx.lineTo(sx, sy);
-							const ex = pos1;
-							const ey = sy - SEGMENT_HEIGHT;
-
-							if (sx === ex) {
-								ctx.lineTo(ex, ey);
-								ctx.lineTo(ex + LASER_WIDTH, ey);
-								ctx.lineTo(sx + LASER_WIDTH, sy);
-							}
-
-							ctx.closePath();
-							ctx.fill();
-
-							isHead = false;
-						});
+					} else {
+						// Points move clockwise starting from the top-left
+						ctx.moveTo(x1 - HALF_LASER * dir, -currPulse - SLAM_HEIGHT);
+						ctx.lineTo(x2 + HALF_LASER * dir, -currPulse - SLAM_HEIGHT);
+						ctx.lineTo(x2 + HALF_LASER * dir, -currPulse);
+						ctx.lineTo(x1 - HALF_LASER * dir, -currPulse);
+						currPulse += SLAM_HEIGHT;
 					}
+
+					ctx.closePath();
+					ctx.fill();
+				}
+
+				if (nextSegment && i + 1 !== segments.length) {
+					const [nextPulse, nextPos] = nextSegment;
+					let x1 = startX + (isSlam ? currPos[1] : currPos[0]) * width;
+					let x2 = startX + nextPos[0] * width;
+
+					// Straight segment
+					if (currPos[1] === nextPos[0]) {
+						x1 = startX + currPos[1] * width;
+						x2 = startX + nextPos[0] * width;
+					}
+
+					ctx.fillStyle = color;
+					ctx.beginPath();
+					ctx.moveTo(x2 - HALF_LASER, -nextPulse);
+					ctx.lineTo(x2 + HALF_LASER, -nextPulse);
+					ctx.lineTo(x1 + HALF_LASER, -currPulse);
+					ctx.lineTo(x1 - HALF_LASER, -currPulse);
+					ctx.closePath();
+					ctx.fill();
+				}
+
+				if (isSlam && i === segments.length - 1) {
+					// Draw the slam end
+					const x = startX + currPos[1] * width;
+
+					ctx.fillStyle = color;
+					ctx.beginPath();
+					ctx.moveTo(x - HALF_LASER, -currPulse - END_HEIGHT);
+					ctx.lineTo(x + HALF_LASER, -currPulse - END_HEIGHT);
+					ctx.lineTo(x + HALF_LASER, -currPulse);
+					ctx.lineTo(x - HALF_LASER, -currPulse);
+					ctx.closePath();
+					ctx.fill();
 				}
 			});
 
@@ -531,6 +648,6 @@ class ChartRenderer {
 	}
 }
 
-const chartRenderer = new ChartRenderer('chart.json');
+const chartRenderer = new ChartRenderer('code0.json');
 
 chartRenderer.render();
