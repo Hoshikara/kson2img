@@ -25,8 +25,8 @@ type GraphSectionPoint = [
 ];
 
 const CANVAS_WIDTH = 117;
-const LASER_COLORS = ['rgba(60, 180, 255, 0.5)', 'rgba(255, 80, 180, 0.5)'];
-let CANVAS_HEIGHT = 768;
+const LASER_COLORS = ['rgba(60, 180, 255, 0.6)', 'rgba(255, 80, 180, 0.6)'];
+let CANVAS_HEIGHT = 960;
 let SCALE_FACTOR = 0.2;
 
 enum LayerOrder {
@@ -242,7 +242,8 @@ class ChartRenderer {
 	generateImages() {
 		writeFileSync(`output/${this.name}_v.png`, this.canvas.toBuffer());
 
-		const numCols = Math.ceil(this.chart.impl.endMeasure / 4);
+		// Fit 5 measures in a column
+		const numCols = Math.ceil(this.chart.impl.endMeasure / 5);
 		const canvas = createCanvas(CANVAS_WIDTH * numCols, CANVAS_HEIGHT + 32);
 		const ctx = canvas.getContext('2d');
 		const img = new Image();
@@ -402,7 +403,7 @@ class ChartRenderer {
 		notes.forEach((lane, j) => {
 			lane.forEach((note: kson.Pulse | kson.ButtonNote) => {
 				const isLong = Array.isArray(note);
-				let h = 3;
+				let h = isFx ? 4 : 3;
 				let pulse = 0;
 
 				if (isLong) {
@@ -482,8 +483,6 @@ class ChartRenderer {
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 		ctx.globalCompositeOperation = 'lighten';
 
-		let sectNum = 1;
-
 		laserSections.forEach(([startPulse, segments, wideVal], sectionNum) => {
 			ctx.save();
 			ctx.translate(
@@ -517,13 +516,12 @@ class ChartRenderer {
 				ctx.beginPath();
 
 				if (isSlam) {
-					let x1 = p1[0];
-					let x2 = p1[1];
-					// 1 = LTR, -1 = RTL
+					// 1 = left to right, -1 = right to left
 					const dir = p1[0] < p1[1] ? 1 : -1;
-					const offset = HALF_LASER * dir;
+					const dx = HALF_LASER * dir;
 					const nextNextSegment = segments[i + 2];
-					const isShapedSlam = [2, 4, 5].includes(laserExtras[sectionNum][i]);
+					const extra = laserExtras[sectionNum][i];
+					const isShapedSlam = [2, 3, 4, 5].includes(extra);
 
 					ctx.fillStyle = color;
 					ctx.beginPath();
@@ -535,74 +533,30 @@ class ChartRenderer {
 
 						// Straight segment follows the slam
 						if (p1[1] === p2[0]) {
-							const offset = HALF_LASER * dir;
+							const w = 0.1 * dir;
 
-							ctx.moveTo(p1[0] - offset, -y1 - SLAM_HEIGHT);
-							ctx.lineTo(p2[0] - offset, -y1 - SLAM_HEIGHT);
-							ctx.lineTo(p2[0] - offset, -y1);
-							ctx.lineTo(p1[0] - offset, -y1);
+							ctx.moveTo(p1[0] - dx, -y1 - SLAM_HEIGHT);
+							ctx.lineTo(p2[0] - dx + w, -y1 - SLAM_HEIGHT);
+							ctx.lineTo(p2[0] - dx + w, -y1);
+							ctx.lineTo(p1[0] - dx, -y1);
 						} else {
 							if (dir === 1) {
-								// Left to right
-								// 	if (nextPos[0] > currPos[1]) {
-								// 		// Convex
-								// 		ctx.moveTo(
-								// 			currPos[0] - HALF_LASER,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(
-								// 			nextNextPos[0] - HALF_LASER + 0.25,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(currPos[1] - HALF_LASER + 0.25, -currPulse);
-								// 		ctx.lineTo(currPos[0] - HALF_LASER, -currPulse);
-								// 	} else {
-								// 		// Pointy
-								// 		ctx.moveTo(
-								// 			currPos[0] - HALF_LASER,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(
-								// 			nextNextPos[0] - HALF_LASER + 0.25,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(currPos[1] - HALF_LASER + 0.25, -currPulse);
-								// 		ctx.lineTo(currPos[0] - HALF_LASER, -currPulse);
-								// 	}
-								// } else {
-								// 	// Right to left
-								// 	if (nextPos[0] < currPos[1]) {
-								// 		// Convex
-								// 		ctx.moveTo(
-								// 			nextNextPos[0] + HALF_LASER - 0.25,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(
-								// 			currPos[0] + HALF_LASER,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(currPos[0] + HALF_LASER, -currPulse);
-								// 		ctx.lineTo(currPos[1] + HALF_LASER - 0.25, -currPulse);
-								// 	} else {
-								// 		// Pointy
-								// 		ctx.moveTo(
-								// 			nextNextPos[0] + HALF_LASER - 0.25,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(
-								// 			currPos[0] + HALF_LASER,
-								// 			-currPulse - SLAM_HEIGHT
-								// 		);
-								// 		ctx.lineTo(currPos[0] + HALF_LASER, -currPulse);
-								// 		ctx.lineTo(currPos[1] + HALF_LASER - 0.25, -currPulse);
+								ctx.moveTo(p1[0] - HALF_LASER, -y1 - SLAM_HEIGHT);
+								ctx.lineTo(p3[0] - HALF_LASER + 0.25, -y1 - SLAM_HEIGHT);
+								ctx.lineTo(p1[1] - HALF_LASER + 0.25, -y1);
+								ctx.lineTo(p1[0] - HALF_LASER, -y1);
+							} else {
+								ctx.moveTo(p3[1] + HALF_LASER - 0.25, -y1 - SLAM_HEIGHT);
+								ctx.lineTo(p1[0] + HALF_LASER, -y1 - SLAM_HEIGHT);
+								ctx.lineTo(p1[0] + HALF_LASER, -y1);
+								ctx.lineTo(p1[1] + HALF_LASER - 0.25, -y1);
 							}
 						}
 					} else {
-						// Points move clockwise starting from the top-left
-						ctx.moveTo(x1 - offset, -y1 - SLAM_HEIGHT);
-						ctx.lineTo(x2 + offset, -y1 - SLAM_HEIGHT);
-						ctx.lineTo(x2 + offset, -y1);
-						ctx.lineTo(x1 - offset, -y1);
+						ctx.moveTo(p1[0] - dx, -y1 - SLAM_HEIGHT);
+						ctx.lineTo(p1[1] + dx, -y1 - SLAM_HEIGHT);
+						ctx.lineTo(p1[1] + dx, -y1);
+						ctx.lineTo(p1[0] - dx, -y1);
 
 						y1 += SLAM_HEIGHT;
 					}
@@ -632,7 +586,7 @@ class ChartRenderer {
 					ctx.fill();
 				}
 
-				// Draw the slam end
+				// Slam end
 				if (isSlam && i === segments.length - 1) {
 					ctx.fillStyle = color;
 					ctx.beginPath();
@@ -646,11 +600,10 @@ class ChartRenderer {
 			});
 
 			ctx.restore();
-			sectNum++;
 		});
 	}
 }
 
-const chartRenderer = new ChartRenderer('fargone.json');
+const chartRenderer = new ChartRenderer('code0.json');
 
 chartRenderer.render();
