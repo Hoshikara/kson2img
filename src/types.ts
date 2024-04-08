@@ -1,12 +1,29 @@
 import * as kson from '../kson-ts/types';
+import * as ksonImpl from '../kson-ts/impl';
+
+// KSON implementation extensions
+export interface Chart extends ksonImpl.Chart {
+	impl: {
+		endMeasure: number;
+		// By note index
+		fxKeySounds: [number[], number[]];
+		laserExtras: [number[][], number[][]];
+	};
+}
+
+export type LaserSection = [y: kson.Pulse, v: GraphSectionPoint[], w: number];
+
+export type GraphSectionPoint = [
+	ry: kson.Pulse,
+	v: kson.GraphValue,
+	curve: kson.GraphCurveValue
+];
 
 export interface Measure {
-	startPulse: kson.Pulse;
-	endPulse: kson.Pulse;
-	col: number;
-	colStartPulse: number;
+	start: kson.Pulse;
 	length: kson.Pulse;
-	bpm?: number;
+	bpm: number | undefined;
+	timeSigChange: boolean;
 	n: number;
 	d: number;
 }

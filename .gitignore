@@ -3,4 +3,5 @@ sandbox
 *.js
 TODO.md
 src/output
+src/input
 *.json

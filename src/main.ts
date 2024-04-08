@@ -1,6 +1,17 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { readdirSync, readFileSync, writeFileSync } from 'fs';
 import * as kson from '../kson-ts/types';
-import * as ksonImpl from '../kson-ts/impl';
+import { Chart, LaserSection, Measure } from './types';
+import {
+	convertLaserPositions,
+	generateMeasureData,
+	getCanvasHeight,
+	getNumImageCols,
+	scaleChartPulses,
+	CANVAS_HEIGHT,
+	CANVAS_WIDTH,
+	LASER_COLORS,
+	SCALE_FACTOR,
+} from './helpers';
 import {
 	createCanvas,
 	Image,
@@ -8,157 +19,22 @@ import {
 	type CanvasRenderingContext2D,
 } from 'canvas';
 
-// KSON implementation extensions
-interface Chart extends ksonImpl.Chart {
-	impl: {
-		endMeasure: number;
-		laserExtras: [number[][], number[][]];
-	};
-}
-
-type LaserSection = [y: kson.Pulse, v: GraphSectionPoint[], w: number];
-
-type GraphSectionPoint = [
-	ry: kson.Pulse,
-	v: kson.GraphValue,
-	curve: kson.GraphCurveValue
-];
-
-const CANVAS_WIDTH = 117;
-const LASER_COLORS = ['rgba(60, 180, 255, 0.6)', 'rgba(255, 80, 180, 0.6)'];
-let CANVAS_HEIGHT = 960;
-let SCALE_FACTOR = 0.2;
-
 enum LayerOrder {
 	Lane,
 	Measure,
 	FXLong,
 	BTLong,
-	Laser,
+	Laser1,
+	Laser2,
 	FXShort,
 	BTShort,
 	MAX,
 }
 
-interface Measure {
-	start: kson.Pulse;
-	length: kson.Pulse;
-	bpm: number | undefined;
-	timeSigChange: boolean;
-	n: number;
-	d: number;
-}
-
-function scaleChartPulses(chart: ksonImpl.Chart) {
-	chart.beat.bpm.forEach((entry: kson.ByPulse<number>) => {
-		entry[0] *= SCALE_FACTOR;
-	});
-
-	if (chart.note?.bt) {
-		chart.note.bt.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
-				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
-				} else {
-					lane[i] = note * SCALE_FACTOR;
-				}
-			});
-		});
-	}
-
-	if (chart.note?.fx) {
-		chart.note.fx.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
-				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
-				} else {
-					lane[i] = note * SCALE_FACTOR;
-				}
-			});
-		});
-	}
-
-	if (chart.note?.laser) {
-		chart.note.laser.forEach((side) => {
-			side.forEach((section: kson.LaserSection) => {
-				section[0] *= SCALE_FACTOR;
-
-				section[1].forEach((segment: kson.GraphSectionPoint) => {
-					segment[0] *= SCALE_FACTOR;
-				});
-			});
-		});
-	}
-}
-
-function getCanvasHeight(measureData: Measure[]) {
-	return 38 + measureData.reduce((acc, measure) => acc + measure.length, 0);
-}
-
-function generateMeasureData(measureData: Measure[], chart: Chart) {
-	const timeSigs = chart.beat.time_sig;
-	let timeSig = timeSigs[0];
-	let startPulse = 0;
-
-	for (let i = 0; i < chart.impl.endMeasure; i++) {
-		// Add 1 here because measure indices are 1-based
-		const newTimeSig = timeSigs.find((timeSig) => timeSig[0] === i + 1);
-
-		timeSig = newTimeSig ?? timeSig;
-
-		const length: kson.Pulse =
-			kson.PULSE_RESOLUTION * (timeSig[1][0] / timeSig[1][1]) * SCALE_FACTOR;
-		const bpmInfo = chart.beat.bpm.find(
-			([pulse]) => startPulse === 0 || pulse - length === startPulse
-		);
-
-		measureData.push({
-			start: startPulse,
-			length,
-			bpm: bpmInfo && bpmInfo[1],
-			timeSigChange: newTimeSig !== undefined || i === 0,
-			n: timeSig[1][0],
-			d: timeSig[1][1],
-		});
-
-		startPulse += length;
-	}
-}
-
-// To simplify drawing, convert laser positions which are percetanges [0, 1]
-// to pixel positions for the track
-function convertLaserPositions(lasers: [LaserSection[], LaserSection[]]) {
-	lasers.forEach((side) => {
-		side.forEach(([_, segments, wideVal]) => {
-			const TRACK_WIDTH = wideVal === 1 ? 46 : 92;
-
-			segments.forEach((segment) => {
-				segment[1][0] = segment[1][0] * TRACK_WIDTH;
-				segment[1][1] = segment[1][1] * TRACK_WIDTH;
-			});
-		});
-	});
-}
-
-// Canvas has a maximum height of 32767
-// So we need to scale the chart down if it exceeds this height
-function setScale(chart: Chart) {
-	const chartDeepCopy = JSON.parse(JSON.stringify(chart));
-	const measureData: Measure[] = [];
-
-	scaleChartPulses(chartDeepCopy);
-	generateMeasureData(measureData, chartDeepCopy);
-	let height = getCanvasHeight(measureData);
-
-	if (height >= 32768) {
-		while (height >= 32768) {
-			CANVAS_HEIGHT *= 0.5;
-			SCALE_FACTOR *= 0.5;
-			height *= 0.5;
-		}
-	}
+interface Section {
+	canvas: Canvas;
+	ctx: CanvasRenderingContext2D;
+	layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][];
 }
 
 class ChartRenderer {
@@ -171,9 +47,8 @@ class ChartRenderer {
 
 	constructor(file: string) {
 		this.chart = JSON.parse(readFileSync(file, 'utf-8'));
-		this.name = file.split('.')[0];
+		this.name = file.split('/')[1].split('.')[0];
 
-		setScale(this.chart);
 		scaleChartPulses(this.chart);
 		generateMeasureData(this.measureData, this.chart);
 		convertLaserPositions(
@@ -202,37 +77,36 @@ class ChartRenderer {
 		for (let i = LayerOrder.FXLong; i <= LayerOrder.BTLong; i++) {
 			const layer = this.layers[i];
 			const isFx = i === LayerOrder.FXLong;
+			const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 
-			if (isFx) {
-				this.drawNotes(layer[1], this.chart.note?.fx ?? [], isFx, true, false);
-			} else {
-				this.drawNotes(layer[1], this.chart.note?.bt ?? [], isFx, true, false);
-			}
+			this.drawNotes(layer[1], notes, isFx, undefined, true, false);
 		}
 
-		for (let i = 0; i < 2; i++) {
-			const layer = this.layers[LayerOrder.Laser];
+		for (let i = LayerOrder.Laser1; i < LayerOrder.FXShort; i++) {
+			const layer = this.layers[i];
+			const j = i - LayerOrder.Laser1;
+			const lasers = (this.chart.note?.laser?.[j] ?? []) as LaserSection[];
+			const extras = this.chart.impl.laserExtras[j];
 
-			this.drawLasers(
-				layer[1],
-				(this.chart.note?.laser?.[i] ?? []) as LaserSection[],
-				this.chart.impl.laserExtras[i],
-				LASER_COLORS[i]
-			);
+			this.drawLasers(layer[1], lasers, extras, LASER_COLORS[j]);
 		}
 
 		for (let i = LayerOrder.FXShort; i <= LayerOrder.BTShort; i++) {
 			const layer = this.layers[i];
 			const isFx = i === LayerOrder.FXShort;
+			const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
+			const keySounds = isFx ? this.chart.impl.fxKeySounds : undefined;
 
-			if (isFx) {
-				this.drawNotes(layer[1], this.chart.note?.fx ?? [], isFx, false, true);
-			} else {
-				this.drawNotes(layer[1], this.chart.note?.bt ?? [], isFx, false, true);
-			}
+			this.drawNotes(layer[1], notes, isFx, keySounds, false, true);
 		}
 
-		this.layers.forEach((layer) => {
+		this.layers.forEach((layer, i) => {
+			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
+				this.ctx.globalCompositeOperation = 'lighten';
+			} else {
+				this.ctx.globalCompositeOperation = 'source-over';
+			}
+
 			this.ctx.drawImage(layer[0], 0, 0);
 		});
 
@@ -242,9 +116,10 @@ class ChartRenderer {
 	generateImages() {
 		writeFileSync(`output/${this.name}_v.png`, this.canvas.toBuffer());
 
-		// Fit 5 measures in a column
-		const numCols = Math.ceil(this.chart.impl.endMeasure / 5);
-		const canvas = createCanvas(CANVAS_WIDTH * numCols, CANVAS_HEIGHT + 32);
+		const canvas = createCanvas(
+			CANVAS_WIDTH * getNumImageCols(this.measureData),
+			CANVAS_HEIGHT + 32
+		);
 		const ctx = canvas.getContext('2d');
 		const img = new Image();
 		img.src = `output/${this.name}_v.png`;
@@ -352,7 +227,7 @@ class ChartRenderer {
 
 		this.measureData.forEach((measure, i) => {
 			// TODO: Change beat height according to time signature
-			let beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / 4;
+			const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / measure.d;
 
 			ctx.fillStyle = 'rgb(150, 150, 150)';
 			ctx.beginPath();
@@ -394,14 +269,15 @@ class ChartRenderer {
 	drawNotes(
 		ctx: CanvasRenderingContext2D,
 		notes: (kson.Pulse | kson.ButtonNote)[][],
-		isFx?: boolean,
+		isFx: boolean,
+		keySounds?: [number[], number[]],
 		onlyLongs?: boolean,
 		onlyShorts?: boolean
 	) {
 		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-		notes.forEach((lane, j) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote) => {
+		notes.forEach((lane, laneIdx) => {
+			lane.forEach((note: kson.Pulse | kson.ButtonNote, noteIdx) => {
 				const isLong = Array.isArray(note);
 				let h = isFx ? 4 : 3;
 				let pulse = 0;
@@ -413,7 +289,7 @@ class ChartRenderer {
 					pulse = note;
 				}
 
-				const x = 39 + j * (isFx ? 20 : 10);
+				const x = 39 + laneIdx * (isFx ? 20 : 10);
 				const y = this.canvas.height - 14 - pulse - h;
 
 				ctx.beginPath();
@@ -448,13 +324,22 @@ class ChartRenderer {
 					}
 				} else if (!onlyLongs) {
 					if (isFx) {
+						const hasKeysound =
+							((keySounds && keySounds[laneIdx][noteIdx]) || 0) > 0;
 						const grad = ctx.createLinearGradient(x + 1, 0, x + 17, 0);
 
-						grad.addColorStop(0, 'rgb(250, 180, 0)');
-						grad.addColorStop(0.5, 'rgb(250, 125, 0)');
-						grad.addColorStop(1, 'rgb(250, 180, 0)');
+						if (hasKeysound) {
+							grad.addColorStop(0, 'rgb(255, 255, 55)');
+							grad.addColorStop(0.5, 'rgb(255, 155, 55)');
+							grad.addColorStop(1, 'rgb(255, 255, 55)');
+							ctx.fillStyle = 'rgb(225, 125, 75)';
+						} else {
+							grad.addColorStop(0, 'rgb(250, 180, 0)');
+							grad.addColorStop(0.5, 'rgb(250, 125, 0)');
+							grad.addColorStop(1, 'rgb(250, 180, 0)');
+							ctx.fillStyle = 'rgb(200, 100, 50)';
+						}
 
-						ctx.fillStyle = 'rgb(200, 100, 50)';
 						ctx.fillRect(x, y, 19, h);
 						ctx.fillStyle = grad;
 						ctx.fillRect(x + 1, y + 1, 17, h - 2);
@@ -481,7 +366,6 @@ class ChartRenderer {
 		const SLAM_END_HEIGHT = 4;
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-		ctx.globalCompositeOperation = 'lighten';
 
 		laserSections.forEach(([startPulse, segments, wideVal], sectionNum) => {
 			ctx.save();
@@ -604,6 +488,12 @@ class ChartRenderer {
 	}
 }
 
-const chartRenderer = new ChartRenderer('code0.json');
+// readdirSync('input').forEach((file) => {
+// 	const chartRenderer = new ChartRenderer(`input/${file}`);
+
+// 	chartRenderer.render();
+// });
+
+const chartRenderer = new ChartRenderer('input/subete.json');
 
 chartRenderer.render();
