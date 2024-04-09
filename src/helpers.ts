@@ -9,6 +9,17 @@ export const LASER_COLORS = [
 	'rgba(255, 80, 180, 0.6)',
 ];
 export const SCALE_FACTOR = 0.2;
+export const enum LayerOrder {
+	Lane,
+	Measure,
+	FXLong,
+	BTLong,
+	Laser1,
+	Laser2,
+	FXShort,
+	BTShort,
+	MAX,
+}
 
 // To simplify drawing, convert laser positions which are percetanges [0, 1]
 // to pixel positions for the track
