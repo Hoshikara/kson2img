@@ -4,12 +4,12 @@ import { Chart, ChartSection, LaserSection, Measure } from './types';
 import {
 	convertLaserPositions,
 	generateMeasureData,
-	getCanvasHeight,
 	getChartSections,
 	scaleChartPulses,
 	CANVAS_HEIGHT,
 	CANVAS_WIDTH,
 	LASER_COLORS,
+	LASER_COLORS_MIRROR,
 	LayerOrder,
 	SCALE_FACTOR,
 } from './helpers';
@@ -29,10 +29,12 @@ export class ChartRenderer {
 	canvasSections: CanvasSection[] = [];
 	chartSections: ChartSection[] = [];
 	name: string;
+	mirror: boolean;
 
-	constructor(file: string) {
+	constructor(file: string, mirror: boolean = false) {
 		this.chart = JSON.parse(readFileSync(file, 'utf-8'));
 		this.name = file.split('/')[1].split('.')[0];
+		this.mirror = mirror;
 
 		scaleChartPulses(this.chart);
 		generateMeasureData(this.measureData, this.chart);
@@ -43,7 +45,7 @@ export class ChartRenderer {
 		this.chartSections = getChartSections(this.measureData);
 
 		this.chartSections.forEach((section) => {
-			this.canvasSections.push(new CanvasSection(section));
+			this.canvasSections.push(new CanvasSection(section, mirror));
 		});
 
 		// For debugging
@@ -84,6 +86,7 @@ export class ChartRenderer {
 				const j = i - LayerOrder.Laser1;
 				const lasers = (this.chart.note?.laser?.[j] ?? []) as LaserSection[];
 				const extras = this.chart.impl.laserExtras[j];
+				const colors = this.mirror ? LASER_COLORS_MIRROR : LASER_COLORS;
 
 				this.drawLasers(
 					canvas,
@@ -91,7 +94,7 @@ export class ChartRenderer {
 					startPulse,
 					lasers,
 					extras,
-					LASER_COLORS[j]
+					colors[j]
 				);
 			}
 
@@ -146,7 +149,10 @@ export class ChartRenderer {
 			x += widths[i];
 		}
 
-		writeFileSync(`output/${this.name}.png`, canvas.toBuffer());
+		writeFileSync(
+			`output/${this.name}${this.mirror ? '_m' : ''}.png`,
+			canvas.toBuffer()
+		);
 
 		for (let i = 0; i < this.canvasSections.length; i++) {
 			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
@@ -233,9 +239,19 @@ export class ChartRenderer {
 			ctx.fillText((i + 1).toString().padStart(2, '0'), 30, y + 5);
 
 			if (measure.bpm) {
+				const chars = measure.bpm.toString().split('');
+
 				ctx.textAlign = 'left';
 				ctx.fillStyle = 'rgb(0, 255, 0)';
-				ctx.fillText(`${measure.bpm}`, 88, y + 5);
+
+				if (chars.length > 3 && chars.includes('.')) {
+					const parts = measure.bpm.toString().split('.');
+
+					ctx.fillText(`${parts[0]}`, 88, y + 5);
+					ctx.fillText(`.${parts[1]}`, 88, y + 17);
+				} else {
+					ctx.fillText(`${measure.bpm}`, 88, y + 5);
+				}
 			}
 
 			if (measure.timeSigChange) {

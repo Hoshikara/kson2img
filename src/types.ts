@@ -30,7 +30,7 @@ export type GraphSectionPoint = [
 export interface Measure {
 	start: kson.Pulse;
 	length: kson.Pulse;
-	bpm: number | undefined;
+	bpm: number | undefined | boolean;
 	timeSigChange: boolean;
 	n: number;
 	d: number;

@@ -9,12 +9,14 @@ export class CanvasSection {
 	chartSection: ChartSection;
 	layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][];
 	totalWidth: number = 0;
+	mirror: boolean;
 
-	constructor(section: ChartSection) {
+	constructor(section: ChartSection, mirror: boolean) {
 		this.canvas = createCanvas(CANVAS_WIDTH, section.height);
 		this.ctx = this.canvas.getContext('2d');
 		this.layers = [];
 		this.chartSection = section;
+		this.mirror = mirror;
 
 		for (let i = 0; i < LayerOrder.MAX; i++) {
 			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
@@ -30,7 +32,18 @@ export class CanvasSection {
 				this.ctx.globalCompositeOperation = 'source-over';
 			}
 
+			// If mirror, mirror horizontally
+			if (this.mirror && i !== LayerOrder.Measure && i !== LayerOrder.Lane) {
+				this.ctx.save();
+				this.ctx.translate(this.canvas.width, 0);
+				this.ctx.scale(-1, 1);
+			}
+
 			this.ctx.drawImage(layer[0], 0, 0);
+
+			if (this.mirror && i !== LayerOrder.Measure && i !== LayerOrder.Lane) {
+				this.ctx.restore();
+			}
 		});
 	}
 

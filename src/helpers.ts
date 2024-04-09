@@ -8,6 +8,10 @@ export const LASER_COLORS = [
 	'rgba(60, 180, 255, 0.6)',
 	'rgba(255, 80, 180, 0.6)',
 ];
+export const LASER_COLORS_MIRROR = [
+	'rgba(255, 80, 180, 0.6)',
+	'rgba(60, 180, 255, 0.6)',
+];
 export const SCALE_FACTOR = 0.2;
 export const enum LayerOrder {
 	Lane,
@@ -42,6 +46,7 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 	const timeSigs = chart.beat.time_sig;
 	let timeSig = timeSigs[0];
 	let startPulse = 0;
+	let prevBpm = -1;
 
 	for (let i = 0; i < chart.impl.endMeasure; i++) {
 		const newTimeSig = timeSigs.find((timeSig) => timeSig[0] === i);
@@ -53,11 +58,17 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 		const bpmInfo = chart.beat.bpm.find(
 			([pulse]) => startPulse === 0 || pulse === startPulse
 		);
+		let bpmChanged = false;
+
+		if (bpmInfo && bpmInfo[1] !== prevBpm) {
+			bpmChanged = true;
+			prevBpm = bpmInfo[1];
+		}
 
 		measureData.push({
 			start: startPulse,
 			length,
-			bpm: bpmInfo && bpmInfo[1],
+			bpm: bpmChanged && bpmInfo && bpmInfo[1],
 			timeSigChange: newTimeSig !== undefined || i === 0,
 			n: timeSig[1][0],
 			d: timeSig[1][1],
