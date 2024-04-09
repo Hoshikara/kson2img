@@ -1,6 +1,6 @@
 import * as kson from '../kson-ts/types';
 import * as ksonImpl from '../kson-ts/impl';
-import { Chart, LaserSection, Measure } from './types';
+import { Chart, ChartSection, LaserSection, Measure } from './types';
 
 export const CANVAS_HEIGHT = 960;
 export const CANVAS_WIDTH = 117;
@@ -85,6 +85,50 @@ export function getNumImageCols(measureData: Measure[]) {
 	});
 
 	return numCols;
+}
+
+export function getChartSections(measureData: Measure[]): ChartSection[] {
+	const sections: ChartSection[] = [];
+	let height = 0;
+	let numCols = 0;
+	let sectionHeight = 38;
+	let startIdx = 0;
+	let startPulse = 0;
+
+	measureData.forEach((measure, i) => {
+		if (height + measure.length > CANVAS_HEIGHT) {
+			height = 0;
+			numCols++;
+
+			if (numCols * CANVAS_HEIGHT > 30000) {
+				sections.push({
+					height: sectionHeight,
+					numCols,
+					startIdx,
+					startPulse,
+					endIdx: i,
+				});
+
+				sectionHeight = 38;
+				startIdx = i;
+				startPulse = measure.start;
+				numCols = 0;
+			}
+		}
+
+		height += measure.length;
+		sectionHeight += measure.length;
+	});
+
+	sections.push({
+		height: sectionHeight,
+		numCols: numCols + 1,
+		startIdx,
+		startPulse,
+		endIdx: measureData.length - 1,
+	});
+
+	return sections;
 }
 
 export function scaleChartPulses(chart: ksonImpl.Chart) {

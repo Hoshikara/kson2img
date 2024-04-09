@@ -1,26 +1,23 @@
-import { writeFileSync } from 'fs';
-import {
-	getNumImageCols,
-	CANVAS_HEIGHT,
-	CANVAS_WIDTH,
-	LayerOrder,
-} from './helpers';
-import { Measure } from './types';
+import { rmSync, writeFileSync } from 'fs';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from './helpers';
+import { ChartSection, Measure } from './types';
 import { createCanvas, Canvas, CanvasRenderingContext2D, Image } from 'canvas';
 
 export class CanvasSection {
 	canvas: Canvas;
 	ctx: CanvasRenderingContext2D;
+	chartSection: ChartSection;
 	layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][];
+	totalWidth: number = 0;
 
-	constructor(height: number) {
-		// TODO: Height should be different for each section
-		this.canvas = createCanvas(CANVAS_WIDTH, height);
+	constructor(section: ChartSection) {
+		this.canvas = createCanvas(CANVAS_WIDTH, section.height);
 		this.ctx = this.canvas.getContext('2d');
 		this.layers = [];
+		this.chartSection = section;
 
 		for (let i = 0; i < LayerOrder.MAX; i++) {
-			const currCanvas = createCanvas(CANVAS_WIDTH, height);
+			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
 			this.layers.push([currCanvas, currCanvas.getContext('2d')]);
 		}
 	}
@@ -45,7 +42,7 @@ export class CanvasSection {
 		writeFileSync(verticalName, this.canvas.toBuffer());
 
 		const canvas = createCanvas(
-			CANVAS_WIDTH * getNumImageCols(measureData),
+			CANVAS_WIDTH * this.chartSection.numCols,
 			CANVAS_HEIGHT + 32
 		);
 		const ctx = canvas.getContext('2d');
@@ -96,5 +93,8 @@ export class CanvasSection {
 		);
 
 		writeFileSync(horizontalName, canvas.toBuffer());
+
+		// Delete the vertical image
+		rmSync(verticalName);
 	}
 }

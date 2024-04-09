@@ -11,6 +11,14 @@ export interface Chart extends ksonImpl.Chart {
 	};
 }
 
+export type ChartSection = {
+	height: number;
+	numCols: number;
+	startIdx: number;
+	startPulse: kson.Pulse;
+	endIdx: number;
+};
+
 export type LaserSection = [y: kson.Pulse, v: GraphSectionPoint[], w: number];
 
 export type GraphSectionPoint = [

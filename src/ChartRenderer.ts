@@ -1,10 +1,11 @@
-import { readFileSync } from 'fs';
+import { readFileSync, rmSync, writeFileSync } from 'fs';
 import * as kson from '../kson-ts/types';
-import { Chart, LaserSection, Measure } from './types';
+import { Chart, ChartSection, LaserSection, Measure } from './types';
 import {
 	convertLaserPositions,
 	generateMeasureData,
 	getCanvasHeight,
+	getChartSections,
 	scaleChartPulses,
 	CANVAS_HEIGHT,
 	CANVAS_WIDTH,
@@ -12,7 +13,12 @@ import {
 	LayerOrder,
 	SCALE_FACTOR,
 } from './helpers';
-import { type Canvas, type CanvasRenderingContext2D } from 'canvas';
+import {
+	createCanvas,
+	Image,
+	type Canvas,
+	type CanvasRenderingContext2D,
+} from 'canvas';
 import { CanvasSection } from './CanvasSection';
 
 export class ChartRenderer {
@@ -20,7 +26,8 @@ export class ChartRenderer {
 	measureData: Measure[] = [];
 	// Canvas has a dimension limitation of 32,768px
 	// So we need to split the chart into multiple sections if needed
-	sections: CanvasSection[] = [];
+	canvasSections: CanvasSection[] = [];
+	chartSections: ChartSection[] = [];
 	name: string;
 
 	constructor(file: string) {
@@ -33,32 +40,43 @@ export class ChartRenderer {
 			(this.chart.note?.laser ?? [[], []]) as [LaserSection[], LaserSection[]]
 		);
 
-		const numSections = 1;
+		this.chartSections = getChartSections(this.measureData);
 
-		for (let i = 0; i < numSections; i++) {
-			const height = getCanvasHeight(this.measureData);
+		this.chartSections.forEach((section) => {
+			this.canvasSections.push(new CanvasSection(section));
+		});
 
-			this.sections.push(new CanvasSection(height));
-		}
+		// For debugging
+		// writeFileSync('chart_debug.json', JSON.stringify(this.chart, null, 2));
 	}
 
 	render() {
-		this.sections.forEach((section, i) => {
-			const { canvas, ctx, layers } = section;
+		this.canvasSections.forEach((section, i) => {
+			const { canvas, ctx, layers, chartSection } = section;
+			const startPulse = chartSection.startPulse;
 
 			ctx.fillStyle = 'black';
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			ctx.fill();
 
 			this.drawLane(canvas, layers[LayerOrder.Lane][1]);
-			this.drawMeasures(canvas, layers[LayerOrder.Measure][1]);
+			this.drawMeasures(canvas, layers[LayerOrder.Measure][1], chartSection);
 
 			for (let i = LayerOrder.FXLong; i <= LayerOrder.BTLong; i++) {
 				const layer = layers[i];
 				const isFx = i === LayerOrder.FXLong;
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 
-				this.drawNotes(canvas, layer[1], notes, isFx, undefined, true, false);
+				this.drawNotes(
+					canvas,
+					layer[1],
+					startPulse,
+					notes,
+					isFx,
+					undefined,
+					true,
+					false
+				);
 			}
 
 			for (let i = LayerOrder.Laser1; i < LayerOrder.FXShort; i++) {
@@ -67,7 +85,14 @@ export class ChartRenderer {
 				const lasers = (this.chart.note?.laser?.[j] ?? []) as LaserSection[];
 				const extras = this.chart.impl.laserExtras[j];
 
-				this.drawLasers(canvas, layer[1], lasers, extras, LASER_COLORS[j]);
+				this.drawLasers(
+					canvas,
+					layer[1],
+					startPulse,
+					lasers,
+					extras,
+					LASER_COLORS[j]
+				);
 			}
 
 			for (let i = LayerOrder.FXShort; i <= LayerOrder.BTShort; i++) {
@@ -76,12 +101,58 @@ export class ChartRenderer {
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 				const keySounds = isFx ? this.chart.impl.fxKeySounds : undefined;
 
-				this.drawNotes(canvas, layer[1], notes, isFx, keySounds, false, true);
+				this.drawNotes(
+					canvas,
+					layer[1],
+					startPulse,
+					notes,
+					isFx,
+					keySounds,
+					false,
+					true
+				);
 			}
 
-			// TODO: Slice measure data according to the section
-			section.generateImages(this.name, i, this.measureData);
+			section.generateImages(
+				this.name,
+				i,
+				this.measureData.slice(chartSection.startIdx, chartSection.endIdx)
+			);
 		});
+
+		this.stitchImages();
+	}
+
+	stitchImages() {
+		const widths: number[] = [];
+
+		this.canvasSections.forEach((section) => {
+			widths.push(CANVAS_WIDTH * section.chartSection.numCols);
+		});
+
+		const canvas = createCanvas(
+			widths.reduce((a, b) => a + b, 0),
+			CANVAS_HEIGHT + 32
+		);
+		const ctx = canvas.getContext('2d');
+		let x = 0;
+
+		for (let i = 0; i < this.canvasSections.length; i++) {
+			const img = new Image();
+			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
+			img.src = imgFile;
+
+			ctx.drawImage(img, x, 0);
+			x += widths[i];
+		}
+
+		writeFileSync(`output/${this.name}_h.png`, canvas.toBuffer());
+
+		for (let i = 0; i < this.canvasSections.length; i++) {
+			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
+
+			rmSync(imgFile);
+		}
 	}
 
 	drawLane(canvas: Canvas, ctx: CanvasRenderingContext2D) {
@@ -129,15 +200,19 @@ export class ChartRenderer {
 		ctx.fill();
 	}
 
-	drawMeasures(canvas: Canvas, ctx: CanvasRenderingContext2D) {
+	drawMeasures(
+		canvas: Canvas,
+		ctx: CanvasRenderingContext2D,
+		section: ChartSection
+	) {
 		let y = canvas.height - 14;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.font = 'bold 12px monospace';
 		ctx.textBaseline = 'bottom';
 
-		this.measureData.forEach((measure, i) => {
-			// TODO: Change beat height according to time signature
+		for (let i = section.startIdx; i <= section.endIdx; i++) {
+			const measure = this.measureData[i];
 			const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / measure.d;
 
 			ctx.fillStyle = 'rgb(150, 150, 150)';
@@ -174,12 +249,13 @@ export class ChartRenderer {
 			}
 
 			y -= measure.length;
-		});
+		}
 	}
 
 	drawNotes(
 		canvas: Canvas,
 		ctx: CanvasRenderingContext2D,
+		sectionStartPulse: kson.Pulse,
 		notes: (kson.Pulse | kson.ButtonNote)[][],
 		isFx: boolean,
 		keySounds?: [number[], number[]],
@@ -202,7 +278,7 @@ export class ChartRenderer {
 				}
 
 				const x = 39 + laneIdx * (isFx ? 20 : 10);
-				const y = canvas.height - 14 - pulse - h;
+				const y = canvas.height - 14 - pulse - h + sectionStartPulse;
 
 				ctx.beginPath();
 
@@ -269,6 +345,7 @@ export class ChartRenderer {
 	drawLasers(
 		canvas: Canvas,
 		ctx: CanvasRenderingContext2D,
+		sectionStartPulse: kson.Pulse,
 		laserSections: LaserSection[],
 		laserExtras: number[][],
 		color: string
@@ -284,7 +361,7 @@ export class ChartRenderer {
 			ctx.save();
 			ctx.translate(
 				wideVal === 1 ? 35.5 : 12.5,
-				canvas.height - 14 - startPulse
+				canvas.height - 14 - startPulse + sectionStartPulse
 			);
 
 			segments.forEach((segment, i) => {
