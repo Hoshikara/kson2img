@@ -146,7 +146,7 @@ export class ChartRenderer {
 			x += widths[i];
 		}
 
-		writeFileSync(`output/${this.name}_h.png`, canvas.toBuffer());
+		writeFileSync(`output/${this.name}.png`, canvas.toBuffer());
 
 		for (let i = 0; i < this.canvasSections.length; i++) {
 			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
