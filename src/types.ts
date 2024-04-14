@@ -7,7 +7,8 @@ export interface Chart extends ksonImpl.Chart {
 		endMeasure: number;
 		// By note index
 		fxKeySounds: [number[], number[]];
-		laserExtras: [number[][], number[][]];
+		// BySectionIndex<BySegmentIndex<CurveType>>[]
+		laserCurveTypes: [number[][], number[][]];
 	};
 }
 

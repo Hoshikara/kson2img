@@ -1,5 +1,5 @@
 import { rmSync, writeFileSync } from 'fs';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from './helpers';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from './constants';
 import { ChartSection, Measure } from './types';
 import { createCanvas, Canvas, CanvasRenderingContext2D, Image } from 'canvas';
 
@@ -27,7 +27,7 @@ export class CanvasSection {
 	drawLayers() {
 		this.layers.forEach((layer, i) => {
 			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
-				this.ctx.globalCompositeOperation = 'lighten';
+				this.ctx.globalCompositeOperation = 'screen';
 			} else {
 				this.ctx.globalCompositeOperation = 'source-over';
 			}
@@ -47,9 +47,20 @@ export class CanvasSection {
 		});
 	}
 
-	generateImages(name: string, i: number, measureData: Measure[]) {
-		const verticalName = `output/${name}_v_${String(i).padStart(2, '0')}.png`;
-		const horizontalName = `output/${name}_h_${String(i).padStart(2, '0')}.png`;
+	generateImages(
+		name: string,
+		i: number,
+		outputPath: string,
+		measureData: Measure[]
+	) {
+		const verticalName = `${outputPath}/${name}_v_${String(i).padStart(
+			2,
+			'0'
+		)}.png`;
+		const horizontalName = `${outputPath}/${name}_h_${String(i).padStart(
+			2,
+			'0'
+		)}.png`;
 
 		this.drawLayers();
 		writeFileSync(verticalName, this.canvas.toBuffer());

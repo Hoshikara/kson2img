@@ -1,0 +1,27 @@
+export const CANVAS_WIDTH = 117;
+
+export const CANVAS_HEIGHT = 960;
+
+export const LASER_COLORS = [
+	'rgba(60, 180, 255, 0.8)',
+	'rgba(255, 80, 180, 0.8)',
+];
+
+export const LASER_COLORS_MIRROR = [
+	'rgba(255, 80, 180, 0.8)',
+	'rgba(60, 180, 255, 0.8)',
+];
+
+export const SCALE_FACTOR = 0.2;
+
+export const enum LayerOrder {
+	Lane,
+	Measure,
+	FXLong,
+	BTLong,
+	Laser1,
+	Laser2,
+	FXShort,
+	BTShort,
+	MAX,
+}

@@ -1,0 +1,11 @@
+- [x] Lasers
+- [x] Long notes that continue into the next measure
+- [x] Time signature changes
+- [x] Expand column width
+- [x] Glowing FX
+- [x] Convex/sharp flag messes up straight sections after slams
+- [x] Handle more slam head cases
+- [x] Fix BPM / time signature off by 1 errors
+- [x] handle version 10 of vox for lasers, only version >=12 uses 0-1 float for laser pos
+- [x] Parse chart in sections to avoid scaling
+- [ ] Mirror version of chart

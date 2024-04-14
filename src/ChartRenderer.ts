@@ -2,16 +2,18 @@ import { readFileSync, rmSync, writeFileSync } from 'fs';
 import * as kson from '../kson-ts/types';
 import { Chart, ChartSection, LaserSection, Measure } from './types';
 import {
-	convertLaserPositions,
-	generateMeasureData,
-	getChartSections,
-	scaleChartPulses,
 	CANVAS_HEIGHT,
 	CANVAS_WIDTH,
 	LASER_COLORS,
 	LASER_COLORS_MIRROR,
 	LayerOrder,
 	SCALE_FACTOR,
+} from './constants';
+import {
+	convertLaserPositions,
+	generateMeasureData,
+	getChartSections,
+	scaleChartPulses,
 } from './helpers';
 import {
 	createCanvas,
@@ -31,9 +33,9 @@ export class ChartRenderer {
 	name: string;
 	mirror: boolean;
 
-	constructor(file: string, mirror: boolean = false) {
+	constructor(file: string = '', mirror: boolean = false) {
 		this.chart = JSON.parse(readFileSync(file, 'utf-8'));
-		this.name = file.split('/')[1].split('.')[0];
+		this.name = 'r_' + file.split('\\')?.pop()?.split('.')[0];
 		this.mirror = mirror;
 
 		scaleChartPulses(this.chart);
@@ -47,12 +49,9 @@ export class ChartRenderer {
 		this.chartSections.forEach((section) => {
 			this.canvasSections.push(new CanvasSection(section, mirror));
 		});
-
-		// For debugging
-		// writeFileSync('chart_debug.json', JSON.stringify(this.chart, null, 2));
 	}
 
-	render() {
+	render(outputPath: string) {
 		this.canvasSections.forEach((section, i) => {
 			const { canvas, ctx, layers, chartSection } = section;
 			const startPulse = chartSection.startPulse;
@@ -85,7 +84,7 @@ export class ChartRenderer {
 				const layer = layers[i];
 				const j = i - LayerOrder.Laser1;
 				const lasers = (this.chart.note?.laser?.[j] ?? []) as LaserSection[];
-				const extras = this.chart.impl.laserExtras[j];
+				const curveTypes = this.chart.impl.laserCurveTypes[j];
 				const colors = this.mirror ? LASER_COLORS_MIRROR : LASER_COLORS;
 
 				this.drawLasers(
@@ -93,7 +92,7 @@ export class ChartRenderer {
 					layer[1],
 					startPulse,
 					lasers,
-					extras,
+					curveTypes,
 					colors[j]
 				);
 			}
@@ -119,14 +118,15 @@ export class ChartRenderer {
 			section.generateImages(
 				this.name,
 				i,
+				outputPath,
 				this.measureData.slice(chartSection.startIdx, chartSection.endIdx)
 			);
 		});
 
-		this.stitchImages();
+		this.stitchImages(outputPath);
 	}
 
-	stitchImages() {
+	stitchImages(outputPath: string) {
 		const widths: number[] = [];
 
 		this.canvasSections.forEach((section) => {
@@ -142,7 +142,10 @@ export class ChartRenderer {
 
 		for (let i = 0; i < this.canvasSections.length; i++) {
 			const img = new Image();
-			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
+			const imgFile = `${outputPath}/${this.name}_h_${String(i).padStart(
+				2,
+				'0'
+			)}.png`;
 			img.src = imgFile;
 
 			ctx.drawImage(img, x, 0);
@@ -150,12 +153,15 @@ export class ChartRenderer {
 		}
 
 		writeFileSync(
-			`output/${this.name}${this.mirror ? '_m' : ''}.png`,
+			`${outputPath}/${this.name}${this.mirror ? '_m' : ''}.png`,
 			canvas.toBuffer()
 		);
 
 		for (let i = 0; i < this.canvasSections.length; i++) {
-			const imgFile = `output/${this.name}_h_${String(i).padStart(2, '0')}.png`;
+			const imgFile = `${outputPath}/${this.name}_h_${String(i).padStart(
+				2,
+				'0'
+			)}.png`;
 
 			rmSync(imgFile);
 		}
@@ -363,7 +369,7 @@ export class ChartRenderer {
 		ctx: CanvasRenderingContext2D,
 		sectionStartPulse: kson.Pulse,
 		laserSections: LaserSection[],
-		laserExtras: number[][],
+		curveTypes: number[][],
 		color: string
 	) {
 		const LASER_WIDTH = 8;
@@ -373,7 +379,7 @@ export class ChartRenderer {
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-		laserSections.forEach(([startPulse, segments, wideVal], sectionNum) => {
+		laserSections.forEach(([startPulse, segments, wideVal], sectionIdx) => {
 			ctx.save();
 			ctx.translate(
 				wideVal === 1 ? 35.5 : 12.5,
@@ -396,9 +402,9 @@ export class ChartRenderer {
 					ctx.strokeStyle = color;
 					ctx.lineWidth = 2;
 					ctx.beginPath();
-					ctx.moveTo(x - HALF_LASER + 0.5, 7);
-					ctx.lineTo(x + 0.5, 3);
-					ctx.lineTo(x + HALF_LASER + 0.5, 7);
+					ctx.moveTo(x - HALF_LASER, 7);
+					ctx.lineTo(x, 3);
+					ctx.lineTo(x + HALF_LASER, 7);
 					ctx.stroke();
 				}
 
@@ -410,14 +416,13 @@ export class ChartRenderer {
 					const dir = p1[0] < p1[1] ? 1 : -1;
 					const dx = HALF_LASER * dir;
 					const nextNextSegment = segments[i + 2];
-					const extra = laserExtras[sectionNum][i];
-					const isShapedSlam = [2, 3, 4, 5].includes(extra);
+					const isCurvedSlam = curveTypes[sectionIdx][i] > 1;
 
 					ctx.fillStyle = color;
 					ctx.beginPath();
 
-					// Pretty much guaranteed that shaped slams have at least 2 segments after it
-					if (isShapedSlam && nextSegment && nextNextSegment) {
+					// Pretty much guaranteed that curved slams have at least 2 segments after it
+					if (isCurvedSlam && nextSegment && nextNextSegment) {
 						const p2 = nextSegment[1];
 						const p3 = nextNextSegment[1];
 

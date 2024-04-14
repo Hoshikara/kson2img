@@ -1,29 +1,7 @@
 import * as kson from '../kson-ts/types';
 import * as ksonImpl from '../kson-ts/impl';
+import { SCALE_FACTOR, CANVAS_HEIGHT } from './constants';
 import { Chart, ChartSection, LaserSection, Measure } from './types';
-
-export const CANVAS_HEIGHT = 960;
-export const CANVAS_WIDTH = 117;
-export const LASER_COLORS = [
-	'rgba(60, 180, 255, 0.6)',
-	'rgba(255, 80, 180, 0.6)',
-];
-export const LASER_COLORS_MIRROR = [
-	'rgba(255, 80, 180, 0.6)',
-	'rgba(60, 180, 255, 0.6)',
-];
-export const SCALE_FACTOR = 0.2;
-export const enum LayerOrder {
-	Lane,
-	Measure,
-	FXLong,
-	BTLong,
-	Laser1,
-	Laser2,
-	FXShort,
-	BTShort,
-	MAX,
-}
 
 // To simplify drawing, convert laser positions which are percetanges [0, 1]
 // to pixel positions for the track
