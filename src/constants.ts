@@ -3,13 +3,13 @@ export const CANVAS_WIDTH = 117;
 export const CANVAS_HEIGHT = 960;
 
 export const LASER_COLORS = [
-	'rgba(60, 180, 255, 0.8)',
-	'rgba(255, 80, 180, 0.8)',
+	'rgba(60, 180, 255, 0.64)',
+	'rgba(255, 80, 180, 0.64)',
 ];
 
 export const LASER_COLORS_MIRROR = [
-	'rgba(255, 80, 180, 0.8)',
-	'rgba(60, 180, 255, 0.8)',
+	'rgba(255, 80, 180, 0.64)',
+	'rgba(60, 160, 255, 0.64)',
 ];
 
 export const SCALE_FACTOR = 0.2;

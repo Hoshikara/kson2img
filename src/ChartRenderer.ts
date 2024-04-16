@@ -56,6 +56,8 @@ export class ChartRenderer {
 			const { canvas, ctx, layers, chartSection } = section;
 			const startPulse = chartSection.startPulse;
 
+			ctx.closePath();
+			ctx.beginPath();
 			ctx.fillStyle = 'black';
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			ctx.fill();
@@ -63,9 +65,9 @@ export class ChartRenderer {
 			this.drawLane(canvas, layers[LayerOrder.Lane][1]);
 			this.drawMeasures(canvas, layers[LayerOrder.Measure][1], chartSection);
 
-			for (let i = LayerOrder.FXLong; i <= LayerOrder.BTLong; i++) {
-				const layer = layers[i];
-				const isFx = i === LayerOrder.FXLong;
+			for (let j = LayerOrder.FXLong; j <= LayerOrder.BTLong; j++) {
+				const layer = layers[j];
+				const isFx = j === LayerOrder.FXLong;
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 
 				this.drawNotes(
@@ -80,11 +82,12 @@ export class ChartRenderer {
 				);
 			}
 
-			for (let i = LayerOrder.Laser1; i < LayerOrder.FXShort; i++) {
-				const layer = layers[i];
-				const j = i - LayerOrder.Laser1;
-				const lasers = (this.chart.note?.laser?.[j] ?? []) as LaserSection[];
-				const curveTypes = this.chart.impl.laserCurveTypes[j];
+			for (let j = LayerOrder.Laser1; j < LayerOrder.FXShort; j++) {
+				const layer = layers[j];
+				const laserIdx = j - LayerOrder.Laser1;
+				const lasers = (this.chart.note?.laser?.[laserIdx] ??
+					[]) as LaserSection[];
+				const curveTypes = this.chart.impl.laserCurveTypes[laserIdx];
 				const colors = this.mirror ? LASER_COLORS_MIRROR : LASER_COLORS;
 
 				this.drawLasers(
@@ -93,13 +96,13 @@ export class ChartRenderer {
 					startPulse,
 					lasers,
 					curveTypes,
-					colors[j]
+					colors[laserIdx]
 				);
 			}
 
-			for (let i = LayerOrder.FXShort; i <= LayerOrder.BTShort; i++) {
-				const layer = layers[i];
-				const isFx = i === LayerOrder.FXShort;
+			for (let j = LayerOrder.FXShort; j <= LayerOrder.BTShort; j++) {
+				const layer = layers[j];
+				const isFx = j === LayerOrder.FXShort;
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 				const keySounds = isFx ? this.chart.impl.fxKeySounds : undefined;
 
@@ -340,7 +343,7 @@ export class ChartRenderer {
 
 						if (hasKeysound) {
 							grad.addColorStop(0, 'rgb(255, 255, 55)');
-							grad.addColorStop(0.5, 'rgb(255, 155, 55)');
+							grad.addColorStop(0.5, 'rgb(255, 175, 55)');
 							grad.addColorStop(1, 'rgb(255, 255, 55)');
 							ctx.fillStyle = 'rgb(225, 125, 75)';
 						} else {
@@ -372,128 +375,132 @@ export class ChartRenderer {
 		curveTypes: number[][],
 		color: string
 	) {
-		const LASER_WIDTH = 8;
-		const HALF_LASER = LASER_WIDTH * 0.5;
+		const HALF_LASER = 4;
 		const SLAM_HEIGHT = 6;
-		const SLAM_END_HEIGHT = 4;
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-		laserSections.forEach(([startPulse, segments, wideVal], sectionIdx) => {
+		laserSections.forEach((section, sectionIdx) => {
+			const [startPulse, segments, wideVal] = section;
+			let x0 = segments[0][1][0];
+			let doesEndWithSlam = false;
+
 			ctx.save();
 			ctx.translate(
 				wideVal === 1 ? 35.5 : 12.5,
 				canvas.height - 14 - startPulse + sectionStartPulse
 			);
 
-			segments.forEach((segment, i) => {
-				const p1 = segment[1];
-				const isSlam = p1[0] !== p1[1];
-				const nextSegment = segments[i + 1];
-				let y1 = segment[0];
+			// Laser start indicator
+			ctx.beginPath();
+			ctx.fillStyle = 'rgb(255, 255, 155)';
+			ctx.fillRect(x0 - HALF_LASER, 0, HALF_LASER * 2, 1.5);
 
-				// Laser entry
-				if (y1 === 0) {
-					const x = p1[0];
+			ctx.beginPath();
+			ctx.strokeStyle = color;
+			ctx.lineWidth = 2;
+			ctx.moveTo(x0 - HALF_LASER, 7);
+			ctx.lineTo(x0, 3);
+			ctx.lineTo(x0 + HALF_LASER, 7);
+			ctx.stroke();
 
-					ctx.fillStyle = 'rgb(255, 255, 155)';
-					ctx.beginPath();
-					ctx.fillRect(x - HALF_LASER, 0, LASER_WIDTH, 1.5);
-					ctx.strokeStyle = color;
-					ctx.lineWidth = 2;
-					ctx.beginPath();
-					ctx.moveTo(x - HALF_LASER, 7);
-					ctx.lineTo(x, 3);
-					ctx.lineTo(x + HALF_LASER, 7);
-					ctx.stroke();
-				}
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
 
-				ctx.fillStyle = color;
-				ctx.beginPath();
+			// Create a path upwards on the left side of the laser
+			segments.forEach((segment, segmentIdx) => {
+				const [x1, x2] = segment[1];
+				const y = -segment[0];
+				const isSlam = x1 !== x2;
 
 				if (isSlam) {
-					// 1 = left to right, -1 = right to left
-					const dir = p1[0] < p1[1] ? 1 : -1;
-					const dx = HALF_LASER * dir;
-					const nextNextSegment = segments[i + 2];
-					const isCurvedSlam = curveTypes[sectionIdx][i] > 1;
+					const isLeftToRight = x1 < x2;
+					const flowsIntoCurve = curveTypes[sectionIdx][segmentIdx] > 1;
+					const curveStartSegment = segments[segmentIdx + 1];
 
-					ctx.fillStyle = color;
-					ctx.beginPath();
+					if (isLeftToRight) {
+						ctx.lineTo(x1 - HALF_LASER, y);
+						ctx.lineTo(x1 - HALF_LASER, y - SLAM_HEIGHT);
 
-					// Pretty much guaranteed that curved slams have at least 2 segments after it
-					if (isCurvedSlam && nextSegment && nextNextSegment) {
-						const p2 = nextSegment[1];
-						const p3 = nextNextSegment[1];
+						if (flowsIntoCurve && curveStartSegment) {
+							const cx1 = curveStartSegment[1][0];
+							const offset = x2 < cx1 ? HALF_LASER : -HALF_LASER;
 
-						// Straight segment follows the slam
-						if (p1[1] === p2[0]) {
-							const w = 0.1 * dir;
+							// Offset is the distance to connect the curve to the slam
+							// this could either be offseting to the left or right
+							// x2 < cx1 means the curve follows the direction of the slam
+							// otherwise it goes the opposite direction
 
-							ctx.moveTo(p1[0] - dx, -y1 - SLAM_HEIGHT);
-							ctx.lineTo(p2[0] - dx + w, -y1 - SLAM_HEIGHT);
-							ctx.lineTo(p2[0] - dx + w, -y1);
-							ctx.lineTo(p1[0] - dx, -y1);
+							ctx.lineTo(cx1 + offset, y - SLAM_HEIGHT);
 						} else {
-							if (dir === 1) {
-								ctx.moveTo(p1[0] - HALF_LASER, -y1 - SLAM_HEIGHT);
-								ctx.lineTo(p3[0] - HALF_LASER + 0.25, -y1 - SLAM_HEIGHT);
-								ctx.lineTo(p1[1] - HALF_LASER + 0.25, -y1);
-								ctx.lineTo(p1[0] - HALF_LASER, -y1);
-							} else {
-								ctx.moveTo(p3[1] + HALF_LASER - 0.25, -y1 - SLAM_HEIGHT);
-								ctx.lineTo(p1[0] + HALF_LASER, -y1 - SLAM_HEIGHT);
-								ctx.lineTo(p1[0] + HALF_LASER, -y1);
-								ctx.lineTo(p1[1] + HALF_LASER - 0.25, -y1);
-							}
+							ctx.lineTo(x2 - HALF_LASER, y - SLAM_HEIGHT);
 						}
 					} else {
-						ctx.moveTo(p1[0] - dx, -y1 - SLAM_HEIGHT);
-						ctx.lineTo(p1[1] + dx, -y1 - SLAM_HEIGHT);
-						ctx.lineTo(p1[1] + dx, -y1);
-						ctx.lineTo(p1[0] - dx, -y1);
+						ctx.lineTo(x1 - HALF_LASER, y);
+						ctx.lineTo(x2 - HALF_LASER, y);
 
-						y1 += SLAM_HEIGHT;
+						if (!flowsIntoCurve) {
+							ctx.lineTo(x2 - HALF_LASER, y - SLAM_HEIGHT);
+						}
 					}
 
-					ctx.closePath();
-					ctx.fill();
-				}
+					if (segmentIdx === segments.length - 1) {
+						doesEndWithSlam = true;
 
-				if (nextSegment && i + 1 !== segments.length) {
-					const [y2, p2] = nextSegment;
-					let x1 = isSlam ? p1[1] : p1[0];
-					let x2 = p2[0];
-
-					// Straight segment
-					if (p1[1] === p2[0]) {
-						x1 = p1[1];
-						x2 = p2[0];
+						ctx.lineTo(x2 - HALF_LASER, y - (SLAM_HEIGHT + 6));
 					}
-
-					ctx.fillStyle = color;
-					ctx.beginPath();
-					ctx.moveTo(x2 - HALF_LASER, -y2);
-					ctx.lineTo(x2 + HALF_LASER, -y2);
-					ctx.lineTo(x1 + HALF_LASER, -y1);
-					ctx.lineTo(x1 - HALF_LASER, -y1);
-					ctx.closePath();
-					ctx.fill();
-				}
-
-				// Slam end
-				if (isSlam && i === segments.length - 1) {
-					ctx.fillStyle = color;
-					ctx.beginPath();
-					ctx.moveTo(p1[1] - HALF_LASER, -y1 - SLAM_END_HEIGHT);
-					ctx.lineTo(p1[1] + HALF_LASER, -y1 - SLAM_END_HEIGHT);
-					ctx.lineTo(p1[1] + HALF_LASER, -y1);
-					ctx.lineTo(p1[1] - HALF_LASER, -y1);
-					ctx.closePath();
-					ctx.fill();
+				} else {
+					ctx.lineTo(x1 - HALF_LASER, y);
 				}
 			});
 
+			// Continue the path downwards on the right side of the laser
+			// Making a copy here because there may be other canvas sections that use the same segments
+			segments
+				.slice()
+				.reverse()
+				.forEach((segment, segmentIdx, self) => {
+					const [x1, x2] = segment[1];
+					const y = -segment[0];
+					const isSlam = x1 !== x2;
+
+					if (doesEndWithSlam && segmentIdx === 0) {
+						ctx.lineTo(x2 + HALF_LASER, y - (SLAM_HEIGHT + 6));
+					}
+
+					if (isSlam) {
+						const isLeftToRight = x1 < x2;
+						const flowsIntoCurve =
+							curveTypes[sectionIdx][segments.length - segmentIdx - 1] > 1;
+						const prevCurveSegment = self[segmentIdx - 1];
+
+						if (isLeftToRight) {
+							if (!flowsIntoCurve) {
+								ctx.lineTo(x2 + HALF_LASER, y - SLAM_HEIGHT);
+							}
+
+							ctx.lineTo(x2 + HALF_LASER, y);
+							ctx.lineTo(x1 + HALF_LASER, y);
+						} else {
+							if (flowsIntoCurve && prevCurveSegment) {
+								const cx1 = prevCurveSegment[1][0];
+								const offset = cx1 < x2 ? -HALF_LASER : HALF_LASER;
+
+								ctx.lineTo(cx1 + offset, y - SLAM_HEIGHT);
+							}
+
+							ctx.lineTo(x2 + HALF_LASER, y - SLAM_HEIGHT);
+							ctx.lineTo(x1 + HALF_LASER, y - SLAM_HEIGHT);
+							ctx.lineTo(x1 + HALF_LASER, y);
+						}
+					} else {
+						ctx.lineTo(x2 + HALF_LASER, y);
+					}
+				});
+
+			ctx.closePath();
+			ctx.fillStyle = color;
+			ctx.fill();
 			ctx.restore();
 		});
 	}

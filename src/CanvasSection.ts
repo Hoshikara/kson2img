@@ -8,7 +8,6 @@ export class CanvasSection {
 	ctx: CanvasRenderingContext2D;
 	chartSection: ChartSection;
 	layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][];
-	totalWidth: number = 0;
 	mirror: boolean;
 
 	constructor(section: ChartSection, mirror: boolean) {
@@ -20,6 +19,7 @@ export class CanvasSection {
 
 		for (let i = 0; i < LayerOrder.MAX; i++) {
 			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
+
 			this.layers.push([currCanvas, currCanvas.getContext('2d')]);
 		}
 	}
