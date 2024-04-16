@@ -9,7 +9,7 @@ export const LASER_COLORS = [
 
 export const LASER_COLORS_MIRROR = [
 	'rgba(255, 80, 180, 0.64)',
-	'rgba(60, 160, 255, 0.64)',
+	'rgba(60, 180, 255, 0.64)',
 ];
 
 export const SCALE_FACTOR = 0.2;
