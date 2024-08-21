@@ -1,6 +1,8 @@
-export const CANVAS_WIDTH = 117;
+export const CANVAS_WIDTH = 133;
 
 export const CANVAS_HEIGHT = 960;
+
+export const LANE_WIDTH = 10;
 
 export const LASER_COLORS = [
 	'rgba(60, 180, 255, 0.64)',

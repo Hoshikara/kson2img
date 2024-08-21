@@ -4,6 +4,7 @@ import { Chart, ChartSection, LaserSection, Measure } from './types';
 import {
 	CANVAS_HEIGHT,
 	CANVAS_WIDTH,
+	LANE_WIDTH,
 	LASER_COLORS,
 	LASER_COLORS_MIRROR,
 	LayerOrder,
@@ -171,20 +172,23 @@ export class ChartRenderer {
 	}
 
 	drawLane(canvas: Canvas, ctx: CanvasRenderingContext2D) {
+		const x = 56;
+
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		ctx.fillStyle = 'rgb(50, 50, 50)';
+		ctx.fillStyle = 'rgb(40, 40, 40)';
 
 		for (let i = 0; i < 3; i++) {
 			ctx.beginPath();
-			ctx.fillRect(48 + i * 10, 0, 1, canvas.height);
+			ctx.fillRect(x + i * LANE_WIDTH, 0, 1, canvas.height);
 		}
 
 		this.drawLaserLanes(ctx, canvas.height);
 	}
 
 	drawLaserLanes(ctx: CanvasRenderingContext2D, h: number) {
-		const leftGrad = ctx.createLinearGradient(33, 0, 38, 0);
-		const rightGrad = ctx.createLinearGradient(79, 0, 84, 0);
+		const x = 41;
+		const leftGrad = ctx.createLinearGradient(x, 0, x + 5, 0);
+		const rightGrad = ctx.createLinearGradient(x + 46, 0, x + 46 + 5, 0);
 
 		leftGrad.addColorStop(0, 'rgb(10, 25, 40');
 		leftGrad.addColorStop(0.5, 'rgb(5, 15, 25');
@@ -196,22 +200,22 @@ export class ChartRenderer {
 
 		ctx.fillStyle = leftGrad;
 		ctx.beginPath();
-		ctx.fillRect(33, 0, 5, h);
+		ctx.fillRect(x, 0, 5, h);
 
-		ctx.fillStyle = 'rgb(10, 85, 100)';
+		ctx.fillStyle = 'rgba(10, 85, 100, 0.64)';
 		ctx.beginPath();
-		ctx.rect(32, 0, 1, h);
-		ctx.rect(38, 0, 1, h);
+		ctx.rect(x - 1, 0, 1, h);
+		ctx.rect(x + 5, 0, 1, h);
 		ctx.fill();
 
 		ctx.fillStyle = rightGrad;
 		ctx.beginPath();
-		ctx.fillRect(79, 0, 5, h);
+		ctx.fillRect(x + 46, 0, 5, h);
 
-		ctx.fillStyle = 'rgb(110, 30, 70)';
+		ctx.fillStyle = 'rgba(110, 30, 70, 0.64)';
 		ctx.beginPath();
-		ctx.rect(78, 0, 1, h);
-		ctx.rect(84, 0, 1, h);
+		ctx.rect(x + 46 - 1, 0, 1, h);
+		ctx.rect(x + 46 + 5, 0, 1, h);
 		ctx.fill();
 	}
 
@@ -220,57 +224,58 @@ export class ChartRenderer {
 		ctx: CanvasRenderingContext2D,
 		section: ChartSection
 	) {
+		const x = 40;
 		let y = canvas.height - 14;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		ctx.font = 'bold 12px monospace';
+		ctx.font = '700 9px SF Mono';
 		ctx.textBaseline = 'bottom';
+		ctx.lineWidth = 1;
 
 		for (let i = section.startIdx; i <= section.endIdx; i++) {
 			const measure = this.measureData[i];
 			const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / measure.d;
 
-			ctx.fillStyle = 'rgb(150, 150, 150)';
+			ctx.strokeStyle = 'rgb(240, 240, 240)';
 			ctx.beginPath();
-			ctx.rect(39, y, 39, 1);
-			ctx.fill();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x + 53, y);
+			ctx.stroke();
 
-			ctx.fillStyle = 'rgb(50, 50, 50)';
+			ctx.strokeStyle = 'rgb(80, 80, 80)';
 
 			for (let j = 1; j <= measure.n; j++) {
 				ctx.beginPath();
-				ctx.rect(39, y - j * beatHeight, 39, 1);
-				ctx.fill();
+				ctx.moveTo(x + 7, y - j * beatHeight);
+				ctx.lineTo(x + 7 + 39, y - j * beatHeight);
+				ctx.stroke();
 			}
 
 			ctx.textAlign = 'right';
 			ctx.fillStyle = 'rgb(255, 255, 255)';
-			ctx.fillText((i + 1).toString().padStart(2, '0'), 30, y + 5);
+			ctx.fillText((i + 1).toString().padStart(2, '0'), x - 1, y + 4);
+
+			if (measure.timeSigChange) {
+				const w = ((i + 1).toString().padStart(2, '0').length + 1) * 4;
+
+				ctx.fillStyle = 'rgb(240, 240, 0)';
+				ctx.fillText(`${measure.n}/${measure.d}`, x - 1 - w - 3, y + 4);
+			}
 
 			if (measure.bpm) {
-				const chars = measure.bpm.toString().split('');
-
 				ctx.textAlign = 'left';
 				ctx.fillStyle = 'rgb(0, 255, 0)';
 
-				if (chars.length > 3 && chars.includes('.')) {
-					const parts = measure.bpm.toString().split('.');
-
-					ctx.fillText(`${parts[0]}`, 88, y + 5);
-					ctx.fillText(`.${parts[1]}`, 88, y + 17);
-				} else {
-					ctx.fillText(`${measure.bpm}`, 88, y + 5);
-				}
+				ctx.fillText(`${measure.bpm}`, x + 55, y + 4);
 			}
 
-			if (measure.timeSigChange) {
-				ctx.textAlign = 'left';
-				ctx.fillStyle = 'rgb(255, 255, 0)';
-				ctx.fillText(
-					`${measure.n}/${measure.d}`,
-					88,
-					measure.bpm ? y - 7 : y + 5
-				);
+			if (measure.stops) {
+				measure.stops.forEach(([start, length]) => {
+					const h = length * SCALE_FACTOR;
+
+					ctx.fillStyle = 'rgba(255, 0, 0, 0.32)';
+					ctx.fillRect(x + 7, y - start * SCALE_FACTOR - h, 39, h);
+				});
 			}
 
 			y -= measure.length;
@@ -287,12 +292,14 @@ export class ChartRenderer {
 		onlyLongs?: boolean,
 		onlyShorts?: boolean
 	) {
+		const startX = 47;
+
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 
 		notes.forEach((lane, laneIdx) => {
 			lane.forEach((note: kson.Pulse | kson.ButtonNote, noteIdx) => {
 				const isLong = Array.isArray(note);
-				let h = isFx ? 4 : 3;
+				let h = isFx ? 4 : 3.5;
 				let pulse = 0;
 
 				if (isLong) {
@@ -302,7 +309,7 @@ export class ChartRenderer {
 					pulse = note;
 				}
 
-				const x = 39 + laneIdx * (isFx ? 20 : 10);
+				const x = startX + laneIdx * (isFx ? LANE_WIDTH * 2 : LANE_WIDTH);
 				const y = canvas.height - 14 - pulse - h + sectionStartPulse;
 
 				ctx.beginPath();
@@ -339,7 +346,12 @@ export class ChartRenderer {
 					if (isFx) {
 						const hasKeysound =
 							((keySounds && keySounds[laneIdx][noteIdx]) || 0) > 0;
-						const grad = ctx.createLinearGradient(x + 1, 0, x + 17, 0);
+						const grad = ctx.createLinearGradient(
+							x + 1,
+							0,
+							x + (LANE_WIDTH * 2 - 3),
+							0
+						);
 
 						if (hasKeysound) {
 							grad.addColorStop(0, 'rgb(255, 255, 55)');
@@ -357,10 +369,10 @@ export class ChartRenderer {
 						ctx.fillStyle = grad;
 						ctx.fillRect(x + 1, y + 1, 17, h - 2);
 					} else {
-						ctx.fillStyle = 'rgb(130, 145, 160)';
-						ctx.fillRect(x, y, 9, h);
+						ctx.fillStyle = 'rgb(110, 125, 140)';
+						ctx.fillRect(x, y, LANE_WIDTH - 1, h);
 						ctx.fillStyle = 'rgb(235, 245, 255)';
-						ctx.fillRect(x + 1, y + 1, 7, h - 2);
+						ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 3, h - 2);
 					}
 				}
 			});
@@ -375,8 +387,11 @@ export class ChartRenderer {
 		curveTypes: number[][],
 		color: string
 	) {
+		const NORMAL_X = 43.5;
+		const WIDE_X = 20.5;
 		const HALF_LASER = 4;
 		const SLAM_HEIGHT = 6;
+		const SLAM_END_HEIGHT = 5;
 
 		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
@@ -387,7 +402,7 @@ export class ChartRenderer {
 
 			ctx.save();
 			ctx.translate(
-				wideVal === 1 ? 35.5 : 12.5,
+				wideVal === 1 ? NORMAL_X : WIDE_X,
 				canvas.height - 14 - startPulse + sectionStartPulse
 			);
 
@@ -399,9 +414,9 @@ export class ChartRenderer {
 			ctx.beginPath();
 			ctx.strokeStyle = color;
 			ctx.lineWidth = 2;
-			ctx.moveTo(x0 - HALF_LASER, 7);
-			ctx.lineTo(x0, 3);
-			ctx.lineTo(x0 + HALF_LASER, 7);
+			ctx.moveTo(x0 - HALF_LASER, 7.5);
+			ctx.lineTo(x0, 3.5);
+			ctx.lineTo(x0 + HALF_LASER, 7.5);
 			ctx.stroke();
 
 			ctx.beginPath();
@@ -447,7 +462,7 @@ export class ChartRenderer {
 					if (segmentIdx === segments.length - 1) {
 						doesEndWithSlam = true;
 
-						ctx.lineTo(x2 - HALF_LASER, y - (SLAM_HEIGHT + 6));
+						ctx.lineTo(x2 - HALF_LASER, y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
 					}
 				} else {
 					ctx.lineTo(x1 - HALF_LASER, y);
@@ -465,7 +480,7 @@ export class ChartRenderer {
 					const isSlam = x1 !== x2;
 
 					if (doesEndWithSlam && segmentIdx === 0) {
-						ctx.lineTo(x2 + HALF_LASER, y - (SLAM_HEIGHT + 6));
+						ctx.lineTo(x2 + HALF_LASER, y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
 					}
 
 					if (isSlam) {

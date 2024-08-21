@@ -50,6 +50,7 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 			timeSigChange: newTimeSig !== undefined || i === 0,
 			n: timeSig[1][0],
 			d: timeSig[1][1],
+			stops: chart.impl.stops[i],
 		});
 
 		startPulse += length;

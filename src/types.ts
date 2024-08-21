@@ -9,6 +9,7 @@ export interface Chart extends ksonImpl.Chart {
 		fxKeySounds: [number[], number[]];
 		// BySectionIndex<BySegmentIndex<CurveType>>[]
 		laserCurveTypes: [number[][], number[][]];
+		stops: Record<string, [number, number][]>;
 	};
 }
 
@@ -35,4 +36,5 @@ export interface Measure {
 	timeSigChange: boolean;
 	n: number;
 	d: number;
+	stops?: [number, number][];
 }
