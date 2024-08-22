@@ -226,6 +226,7 @@ export class ChartRenderer {
 	) {
 		const x = 40;
 		let y = canvas.height - 14;
+		let prevBpm = -1;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.font = '700 9px SF Mono';
@@ -262,11 +263,14 @@ export class ChartRenderer {
 				ctx.fillText(`${measure.n}/${measure.d}`, x - 1 - w - 3, y + 4);
 			}
 
-			if (measure.bpm) {
-				ctx.textAlign = 'left';
-				ctx.fillStyle = 'rgb(0, 255, 0)';
+			for (const [start, bpm] of measure.bpmInfo) {
+				if (bpm !== prevBpm) {
+					ctx.textAlign = 'left';
+					ctx.fillStyle = 'rgb(0, 255, 0)';
+					ctx.fillText(`${bpm}`, x + 55, y - start + 4);
 
-				ctx.fillText(`${measure.bpm}`, x + 55, y + 4);
+					prevBpm = bpm;
+				}
 			}
 
 			if (measure.stops) {
@@ -430,7 +434,8 @@ export class ChartRenderer {
 
 				if (isSlam) {
 					const isLeftToRight = x1 < x2;
-					const flowsIntoCurve = curveTypes[sectionIdx][segmentIdx] > 1;
+					const flowsIntoCurve =
+						curveTypes[sectionIdx] && curveTypes[sectionIdx][segmentIdx] > 1;
 					const curveStartSegment = segments[segmentIdx + 1];
 
 					if (isLeftToRight) {
@@ -486,6 +491,7 @@ export class ChartRenderer {
 					if (isSlam) {
 						const isLeftToRight = x1 < x2;
 						const flowsIntoCurve =
+							curveTypes[sectionIdx] &&
 							curveTypes[sectionIdx][segments.length - segmentIdx - 1] > 1;
 						const prevCurveSegment = self[segmentIdx - 1];
 

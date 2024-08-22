@@ -24,7 +24,6 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 	const timeSigs = chart.beat.time_sig;
 	let timeSig = timeSigs[0];
 	let startPulse = 0;
-	let prevBpm = -1;
 
 	for (let i = 0; i < chart.impl.endMeasure; i++) {
 		const newTimeSig = timeSigs.find((timeSig) => timeSig[0] === i);
@@ -33,20 +32,13 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 
 		const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / timeSig[1][1];
 		const length = beatHeight * timeSig[1][0];
-		const bpmInfo = chart.beat.bpm.find(
-			([pulse]) => startPulse === 0 || pulse === startPulse
-		);
-		let bpmChanged = false;
-
-		if (bpmInfo && bpmInfo[1] !== prevBpm) {
-			bpmChanged = true;
-			prevBpm = bpmInfo[1];
-		}
 
 		measureData.push({
 			start: startPulse,
 			length,
-			bpm: bpmChanged && bpmInfo && bpmInfo[1],
+			bpmInfo: chart.beat.bpm
+				.filter(([pulse]) => pulse >= startPulse && pulse < startPulse + length)
+				.map(([pulse, bpm]) => [pulse - startPulse, bpm]),
 			timeSigChange: newTimeSig !== undefined || i === 0,
 			n: timeSig[1][0],
 			d: timeSig[1][1],
