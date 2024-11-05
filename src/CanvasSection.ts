@@ -1,5 +1,11 @@
-import { rmSync, writeFileSync } from 'fs';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from './constants';
+import {
+	CANVAS_HEIGHT,
+	CANVAS_WIDTH,
+	CANVAS_ANTIALIAS,
+	CANVAS_QUALITY,
+	CANVAS_PATTERN_QUALITY,
+	LayerOrder,
+} from './constants';
 import { ChartSection, Measure } from './types';
 import { createCanvas, Canvas, CanvasRenderingContext2D, Image } from 'canvas';
 
@@ -17,8 +23,17 @@ export class CanvasSection {
 		this.chartSection = section;
 		this.mirror = mirror;
 
+		this.ctx.antialias = CANVAS_ANTIALIAS;
+		this.ctx.quality = CANVAS_QUALITY;
+		this.ctx.patternQuality = CANVAS_PATTERN_QUALITY;
+
 		for (let i = 0; i < LayerOrder.MAX; i++) {
 			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
+			const currCtx = currCanvas.getContext('2d');
+
+			currCtx.antialias = CANVAS_ANTIALIAS;
+			currCtx.quality = CANVAS_QUALITY;
+			currCtx.patternQuality = CANVAS_PATTERN_QUALITY;
 
 			this.layers.push([currCanvas, currCanvas.getContext('2d')]);
 		}
@@ -47,23 +62,8 @@ export class CanvasSection {
 		});
 	}
 
-	generateImages(
-		name: string,
-		i: number,
-		outputPath: string,
-		measureData: Measure[]
-	) {
-		const verticalName = `${outputPath}/${name}_v_${String(i).padStart(
-			2,
-			'0'
-		)}.png`;
-		const horizontalName = `${outputPath}/${name}_h_${String(i).padStart(
-			2,
-			'0'
-		)}.png`;
-
+	generateImages(measureData: Measure[]): Buffer {
 		this.drawLayers();
-		writeFileSync(verticalName, this.canvas.toBuffer());
 
 		const canvas = createCanvas(
 			CANVAS_WIDTH * this.chartSection.numCols,
@@ -71,13 +71,16 @@ export class CanvasSection {
 		);
 		const ctx = canvas.getContext('2d');
 		const img = new Image();
-		img.src = verticalName;
+		img.src = this.canvas.toBuffer();
 
 		// For accumulating the height of the current column
 		let height = 0;
 		let x = 0;
 		let y = img.height;
 
+		ctx.antialias = CANVAS_ANTIALIAS;
+		ctx.quality = CANVAS_QUALITY;
+		ctx.patternQuality = CANVAS_PATTERN_QUALITY;
 		ctx.fillStyle = 'black';
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -116,9 +119,6 @@ export class CanvasSection {
 			height
 		);
 
-		writeFileSync(horizontalName, canvas.toBuffer());
-
-		// Delete the vertical image
-		rmSync(verticalName);
+		return canvas.toBuffer();
 	}
 }

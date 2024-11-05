@@ -4,6 +4,9 @@ import { Chart, ChartSection, LaserSection, Measure } from './types';
 import {
 	CANVAS_HEIGHT,
 	CANVAS_WIDTH,
+	CANVAS_ANTIALIAS,
+	CANVAS_QUALITY,
+	CANVAS_PATTERN_QUALITY,
 	LANE_WIDTH,
 	LASER_COLORS,
 	LASER_COLORS_MIRROR,
@@ -31,6 +34,7 @@ export class ChartRenderer {
 	// So we need to split the chart into multiple sections if needed
 	canvasSections: CanvasSection[] = [];
 	chartSections: ChartSection[] = [];
+	chartSectionBuffers: Buffer[] = [];
 	name: string;
 	mirror: boolean;
 
@@ -119,11 +123,10 @@ export class ChartRenderer {
 				);
 			}
 
-			section.generateImages(
-				this.name,
-				i,
-				outputPath,
-				this.measureData.slice(chartSection.startIdx, chartSection.endIdx)
+			this.chartSectionBuffers.push(
+				section.generateImages(
+					this.measureData.slice(chartSection.startIdx, chartSection.endIdx)
+				)
 			);
 		});
 
@@ -144,31 +147,22 @@ export class ChartRenderer {
 		const ctx = canvas.getContext('2d');
 		let x = 0;
 
-		for (let i = 0; i < this.canvasSections.length; i++) {
+		ctx.antialias = CANVAS_ANTIALIAS;
+		ctx.quality = CANVAS_QUALITY;
+		ctx.patternQuality = CANVAS_PATTERN_QUALITY;
+
+		this.chartSectionBuffers.forEach((buffer, i) => {
 			const img = new Image();
-			const imgFile = `${outputPath}/${this.name}_h_${String(i).padStart(
-				2,
-				'0'
-			)}.png`;
-			img.src = imgFile;
+			img.src = buffer;
 
 			ctx.drawImage(img, x, 0);
 			x += widths[i];
-		}
+		});
 
 		writeFileSync(
 			`${outputPath}/${this.name}${this.mirror ? '_m' : ''}.png`,
 			canvas.toBuffer()
 		);
-
-		for (let i = 0; i < this.canvasSections.length; i++) {
-			const imgFile = `${outputPath}/${this.name}_h_${String(i).padStart(
-				2,
-				'0'
-			)}.png`;
-
-			rmSync(imgFile);
-		}
 	}
 
 	drawLane(canvas: Canvas, ctx: CanvasRenderingContext2D) {
