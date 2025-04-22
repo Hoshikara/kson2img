@@ -1,50 +1,39 @@
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from "./constants";
+import { ChartSection, Measure } from "./types";
 import {
-	CANVAS_HEIGHT,
-	CANVAS_WIDTH,
-	CANVAS_ANTIALIAS,
-	CANVAS_QUALITY,
-	CANVAS_PATTERN_QUALITY,
-	LayerOrder,
-} from './constants';
-import { ChartSection, Measure } from './types';
-import { createCanvas, Canvas, CanvasRenderingContext2D, Image } from 'canvas';
+	createCanvas,
+	loadImage,
+	type Canvas,
+	type SKRSContext2D,
+} from "@napi-rs/canvas";
 
 export class CanvasSection {
 	canvas: Canvas;
-	ctx: CanvasRenderingContext2D;
+	ctx: SKRSContext2D;
 	chartSection: ChartSection;
-	layers: [canvas: Canvas, ctx: CanvasRenderingContext2D][];
+	layers: [canvas: Canvas, ctx: SKRSContext2D][];
 	mirror: boolean;
 
 	constructor(section: ChartSection, mirror: boolean) {
 		this.canvas = createCanvas(CANVAS_WIDTH, section.height);
-		this.ctx = this.canvas.getContext('2d');
-		this.layers = [];
+		this.ctx = this.canvas.getContext("2d");
 		this.chartSection = section;
+		this.layers = [];
 		this.mirror = mirror;
-
-		this.ctx.antialias = CANVAS_ANTIALIAS;
-		this.ctx.quality = CANVAS_QUALITY;
-		this.ctx.patternQuality = CANVAS_PATTERN_QUALITY;
 
 		for (let i = 0; i < LayerOrder.MAX; i++) {
 			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
-			const currCtx = currCanvas.getContext('2d');
 
-			currCtx.antialias = CANVAS_ANTIALIAS;
-			currCtx.quality = CANVAS_QUALITY;
-			currCtx.patternQuality = CANVAS_PATTERN_QUALITY;
-
-			this.layers.push([currCanvas, currCanvas.getContext('2d')]);
+			this.layers.push([currCanvas, currCanvas.getContext("2d")]);
 		}
 	}
 
 	drawLayers() {
 		this.layers.forEach((layer, i) => {
 			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
-				this.ctx.globalCompositeOperation = 'screen';
+				this.ctx.globalCompositeOperation = "screen";
 			} else {
-				this.ctx.globalCompositeOperation = 'source-over';
+				this.ctx.globalCompositeOperation = "source-over";
 			}
 
 			// If mirror, mirror horizontally
@@ -62,26 +51,23 @@ export class CanvasSection {
 		});
 	}
 
-	generateImages(measureData: Measure[]): Buffer {
+	async generateImages(measureData: Measure[]): Promise<Buffer> {
 		this.drawLayers();
 
 		const canvas = createCanvas(
 			CANVAS_WIDTH * this.chartSection.numCols,
 			CANVAS_HEIGHT + 32
 		);
-		const ctx = canvas.getContext('2d');
-		const img = new Image();
-		img.src = this.canvas.toBuffer();
+		const ctx = canvas.getContext("2d");
+		const img = await loadImage(this.canvas.toBuffer("image/png"));
 
 		// For accumulating the height of the current column
 		let height = 0;
 		let x = 0;
 		let y = img.height;
 
-		ctx.antialias = CANVAS_ANTIALIAS;
-		ctx.quality = CANVAS_QUALITY;
-		ctx.patternQuality = CANVAS_PATTERN_QUALITY;
-		ctx.fillStyle = 'black';
+		ctx.fillStyle = "black";
+		ctx.beginPath();
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 		measureData.forEach((measure) => {
@@ -119,6 +105,6 @@ export class CanvasSection {
 			height
 		);
 
-		return canvas.toBuffer();
+		return canvas.toBuffer("image/png");
 	}
 }
