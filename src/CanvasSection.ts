@@ -100,7 +100,7 @@ export class CanvasSection {
 			0,
 			y - (height + 32),
 			CANVAS_WIDTH,
-			height + 38,
+			height + 32,
 			x * CANVAS_WIDTH,
 			CANVAS_HEIGHT - height + 8,
 			CANVAS_WIDTH,
