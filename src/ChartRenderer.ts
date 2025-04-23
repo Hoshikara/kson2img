@@ -73,6 +73,7 @@ export class ChartRenderer {
 					layer[1],
 					startPulse,
 					notes,
+					this.chart.note?.fx ?? [],
 					isFx,
 					undefined,
 					true,
@@ -109,6 +110,7 @@ export class ChartRenderer {
 					layer[1],
 					startPulse,
 					notes,
+					this.chart.note?.fx ?? [],
 					isFx,
 					keySounds,
 					false,
@@ -264,6 +266,7 @@ export class ChartRenderer {
 		ctx: SKRSContext2D,
 		sectionStartPulse: kson.Pulse,
 		notes: (kson.Pulse | kson.ButtonNote)[][],
+		fxNotes: (kson.Pulse | kson.ButtonNote)[][],
 		isFx: boolean,
 		keySounds?: [number[], number[]],
 		onlyLongs?: boolean,
@@ -340,10 +343,26 @@ export class ChartRenderer {
 						ctx.fillStyle = grad;
 						ctx.fillRect(x + 1, y + 1, 17, h - 2);
 					} else {
-						ctx.fillStyle = "rgb(130, 140, 160)";
-						ctx.fillRect(x, y, LANE_WIDTH - 1, h);
-						ctx.fillStyle = "rgb(235, 245, 255)";
-						ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 3, h - 2);
+						const onFX = fxNotes[laneIdx < 2 ? 0 : 1].includes(note);
+
+						if (onFX) {
+							if (laneIdx === 0 || laneIdx === 2) {
+								ctx.fillStyle = "rgb(130, 140, 160)";
+								ctx.fillRect(x + 1, y, LANE_WIDTH - 2, h);
+								ctx.fillStyle = "rgb(235, 245, 255)";
+								ctx.fillRect(x + 2, y + 1, LANE_WIDTH - 4, h - 2);
+							} else {
+								ctx.fillStyle = "rgb(130, 140, 160)";
+								ctx.fillRect(x, y, LANE_WIDTH - 2, h);
+								ctx.fillStyle = "rgb(235, 245, 255)";
+								ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 4, h - 2);
+							}
+						} else {
+							ctx.fillStyle = "rgb(130, 140, 160)";
+							ctx.fillRect(x, y, LANE_WIDTH - 1, h);
+							ctx.fillStyle = "rgb(235, 245, 255)";
+							ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 3, h - 2);
+						}
 					}
 				}
 			});
