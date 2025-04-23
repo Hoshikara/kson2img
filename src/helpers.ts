@@ -1,26 +1,26 @@
-import * as kson from '../kson-ts/types';
-import * as ksonImpl from '../kson-ts/impl';
-import { SCALE_FACTOR, CANVAS_HEIGHT } from './constants';
-import { Chart, ChartSection, LaserSection, Measure } from './types';
+import { PULSE_RESOLUTION } from "../kson-ts/types";
+import { SCALE_FACTOR, CANVAS_HEIGHT } from "./constants";
+import { Chart, ChartSection, LaserSection, Measure } from "./types";
 
 // To simplify drawing, convert laser positions which are percetanges [0, 1]
 // to pixel positions for the track
 export function convertLaserPositions(
 	lasers: [LaserSection[], LaserSection[]]
 ) {
-	lasers.forEach((side) => {
-		side.forEach(([_, segments, wideVal]) => {
-			const TRACK_WIDTH = wideVal === 1 ? 46 : 92;
+	for (const side of lasers) {
+		for (const section of side) {
+			const trackWidth = section[2] === 1 ? 46 : 92;
 
-			segments.forEach((segment) => {
-				segment[1][0] = segment[1][0] * TRACK_WIDTH;
-				segment[1][1] = segment[1][1] * TRACK_WIDTH;
-			});
-		});
-	});
+			for (const segment of section[1]) {
+				segment[1][0] = segment[1][0] * trackWidth;
+				segment[1][1] = segment[1][1] * trackWidth;
+			}
+		}
+	}
 }
 
-export function generateMeasureData(measureData: Measure[], chart: Chart) {
+export function generateMeasureData(chart: Chart) {
+	const measureData: Measure[] = [];
 	const timeSigs = chart.beat.time_sig;
 	let timeSig = timeSigs[0];
 	let startPulse = 0;
@@ -30,7 +30,7 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 
 		timeSig = newTimeSig ?? timeSig;
 
-		const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / timeSig[1][1];
+		const beatHeight = (PULSE_RESOLUTION * SCALE_FACTOR) / timeSig[1][1];
 		const length = beatHeight * timeSig[1][0];
 
 		measureData.push({
@@ -47,33 +47,15 @@ export function generateMeasureData(measureData: Measure[], chart: Chart) {
 
 		startPulse += length;
 	}
+
+	return measureData;
 }
 
-export function getCanvasHeight(measureData: Measure[]) {
-	return 38 + measureData.reduce((acc, measure) => acc + measure.length, 0);
-}
-
-export function getNumImageCols(measureData: Measure[]) {
-	let numCols = 1;
-	let height = 0;
-
-	measureData.forEach((measure) => {
-		if (height + measure.length > CANVAS_HEIGHT) {
-			numCols++;
-			height = 0;
-		}
-
-		height += measure.length;
-	});
-
-	return numCols;
-}
-
-export function getChartSections(measureData: Measure[]): ChartSection[] {
+export function getChartSections(measureData: Measure[]) {
 	const sections: ChartSection[] = [];
 	let height = 0;
 	let numCols = 0;
-	let sectionHeight = 38;
+	let sectionHeight = 32;
 	let startIdx = 0;
 	let startPulse = 0;
 
@@ -91,7 +73,7 @@ export function getChartSections(measureData: Measure[]): ChartSection[] {
 					endIdx: i,
 				});
 
-				sectionHeight = 38;
+				sectionHeight = 32;
 				startIdx = i;
 				startPulse = measure.start;
 				numCols = 0;
@@ -113,14 +95,14 @@ export function getChartSections(measureData: Measure[]): ChartSection[] {
 	return sections;
 }
 
-export function scaleChartPulses(chart: ksonImpl.Chart) {
-	chart.beat.bpm.forEach((entry: kson.ByPulse<number>) => {
+export function scaleChartPulses(chart: Chart) {
+	for (const entry of chart.beat.bpm) {
 		entry[0] *= SCALE_FACTOR;
-	});
+	}
 
 	if (chart.note?.bt) {
-		chart.note.bt.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
+		for (const lane of chart.note.bt) {
+			lane.forEach((note, i) => {
 				if (Array.isArray(note)) {
 					note[0] *= SCALE_FACTOR;
 					note[1] *= SCALE_FACTOR;
@@ -128,12 +110,12 @@ export function scaleChartPulses(chart: ksonImpl.Chart) {
 					lane[i] = note * SCALE_FACTOR;
 				}
 			});
-		});
+		}
 	}
 
 	if (chart.note?.fx) {
-		chart.note.fx.forEach((lane) => {
-			lane.forEach((note: kson.Pulse | kson.ButtonNote, i) => {
+		for (const lane of chart.note.fx) {
+			lane.forEach((note, i) => {
 				if (Array.isArray(note)) {
 					note[0] *= SCALE_FACTOR;
 					note[1] *= SCALE_FACTOR;
@@ -141,18 +123,20 @@ export function scaleChartPulses(chart: ksonImpl.Chart) {
 					lane[i] = note * SCALE_FACTOR;
 				}
 			});
-		});
+		}
 	}
 
 	if (chart.note?.laser) {
-		chart.note.laser.forEach((side) => {
-			side.forEach((section: kson.LaserSection) => {
+		for (const side of chart.note.laser) {
+			for (const section of side) {
 				section[0] *= SCALE_FACTOR;
 
-				section[1].forEach((segment: kson.GraphSectionPoint) => {
+				for (const segment of section[1]) {
 					segment[0] *= SCALE_FACTOR;
-				});
-			});
-		});
+				}
+			}
+		}
 	}
+
+	return chart;
 }

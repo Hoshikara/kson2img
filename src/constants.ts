@@ -4,17 +4,14 @@ export const CANVAS_HEIGHT = 960;
 
 export const LANE_WIDTH = 10;
 
+export const SCALE_FACTOR = 0.2;
+
 export const LASER_COLORS = [
 	"rgba(60, 180, 255, 0.64)",
 	"rgba(255, 80, 180, 0.64)",
 ];
 
-export const LASER_COLORS_MIRROR = [
-	"rgba(255, 80, 180, 0.64)",
-	"rgba(60, 180, 255, 0.64)",
-];
-
-export const SCALE_FACTOR = 0.2;
+export const LASER_COLORS_MIRROR = LASER_COLORS.slice().reverse();
 
 export const enum LayerOrder {
 	Lane,

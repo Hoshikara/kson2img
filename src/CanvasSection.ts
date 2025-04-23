@@ -56,7 +56,7 @@ export class CanvasSection {
 
 		const canvas = createCanvas(
 			CANVAS_WIDTH * this.chartSection.numCols,
-			CANVAS_HEIGHT + 32
+			CANVAS_HEIGHT + 32 + 16
 		);
 		const ctx = canvas.getContext("2d");
 		const img = await loadImage(this.canvas.toBuffer("image/png"));
@@ -70,18 +70,20 @@ export class CanvasSection {
 		ctx.beginPath();
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-		measureData.forEach((measure) => {
+		for (const measure of measureData) {
 			if (height + measure.length > CANVAS_HEIGHT) {
+				const sectionHeight = height + 32;
+
 				ctx.drawImage(
 					img,
 					0,
-					y - height - 38,
+					y - sectionHeight,
 					CANVAS_WIDTH,
-					height + 38,
+					sectionHeight,
 					x * CANVAS_WIDTH,
-					CANVAS_HEIGHT - height + 16,
+					CANVAS_HEIGHT - height + 8,
 					CANVAS_WIDTH,
-					height
+					sectionHeight
 				);
 
 				x++;
@@ -90,19 +92,19 @@ export class CanvasSection {
 			}
 
 			height += measure.length;
-		});
+		}
 
 		// Draw the last column
 		ctx.drawImage(
 			img,
 			0,
-			y - height - 38,
+			y - (height + 32),
 			CANVAS_WIDTH,
 			height + 38,
 			x * CANVAS_WIDTH,
-			CANVAS_HEIGHT - height + 16,
+			CANVAS_HEIGHT - height + 8,
 			CANVAS_WIDTH,
-			height
+			height + 32
 		);
 
 		return canvas.toBuffer("image/png");
