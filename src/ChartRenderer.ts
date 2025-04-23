@@ -7,12 +7,12 @@ import {
 	LASER_COLORS,
 	LASER_COLORS_MIRROR,
 	LayerOrder,
-	SCALE_FACTOR,
 } from "./constants";
 import {
 	convertLaserPositions,
 	generateMeasureData,
 	getChartSections,
+	getScale,
 	scaleChartPulses,
 } from "./helpers";
 import {
@@ -32,10 +32,12 @@ export class ChartRenderer {
 	chartSections: ChartSection[] = [];
 	chartSectionBuffers: Buffer[] = [];
 	mirror: boolean;
+	scale: number;
 
 	constructor(chart: Chart, mirror: boolean = false) {
-		this.chart = scaleChartPulses(chart);
-		this.measureData = generateMeasureData(this.chart);
+		this.scale = getScale(chart);
+		this.chart = scaleChartPulses(chart, this.scale);
+		this.measureData = generateMeasureData(this.chart, this.scale);
 		this.mirror = mirror;
 
 		convertLaserPositions(
@@ -207,12 +209,12 @@ export class ChartRenderer {
 		let prevBpm = -1;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		ctx.font = "500 9px SF Mono";
+		ctx.font = "9px 'Pixeloid Mono'";
 		ctx.textBaseline = "bottom";
 
 		for (let i = section.startIdx; i <= section.endIdx; i++) {
 			const measure = this.measureData[i];
-			const beatHeight = (kson.PULSE_RESOLUTION * SCALE_FACTOR) / measure.d;
+			const beatHeight = (kson.PULSE_RESOLUTION * this.scale) / measure.d;
 
 			ctx.fillStyle = "rgb(150, 150, 150)";
 			ctx.beginPath();
@@ -226,20 +228,19 @@ export class ChartRenderer {
 			}
 
 			ctx.textAlign = "right";
-			ctx.fillStyle = "rgb(255, 255, 255)";
-			ctx.fillText((i + 1).toString().padStart(2, "0"), x - 1, y + 3);
 
 			if (measure.timeSigChange) {
-				const w = ((i + 1).toString().padStart(2, "0").length + 1) * 4;
-
-				ctx.fillStyle = "rgb(240, 240, 0)";
-				ctx.fillText(`${measure.n}/${measure.d}`, x - 1 - w - 3, y + 3);
+				ctx.fillStyle = "rgb(200, 200, 0)";
+				ctx.fillText(`${measure.n}/${measure.d}`, x - 1, y + 3);
+			} else {
+				ctx.fillStyle = "rgb(150, 150, 150)";
+				ctx.fillText((i + 1).toString().padStart(2, "0"), x - 1, y + 3);
 			}
 
 			for (const [start, bpm] of measure.bpmInfo) {
 				if (bpm !== prevBpm) {
 					ctx.textAlign = "left";
-					ctx.fillStyle = "rgb(0, 255, 0)";
+					ctx.fillStyle = "rgb(0, 200, 0)";
 					ctx.fillText(`${bpm}`, x + 55, y - start + 3);
 
 					prevBpm = bpm;
@@ -249,11 +250,11 @@ export class ChartRenderer {
 			if (measure.stops) {
 				for (const stop of measure.stops) {
 					const [start, length] = stop;
-					const h = length * SCALE_FACTOR;
+					const h = length * this.scale;
 
 					ctx.fillStyle = "rgba(255, 0, 0, 0.32)";
 					ctx.beginPath();
-					ctx.fillRect(x + 7, y - start * SCALE_FACTOR - h, 39, h);
+					ctx.fillRect(x + 7, y - start * this.scale - h, 39, h);
 				}
 			}
 

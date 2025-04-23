@@ -1,5 +1,5 @@
 import { PULSE_RESOLUTION } from "../kson-ts/types";
-import { SCALE_FACTOR, CANVAS_HEIGHT } from "./constants";
+import { CANVAS_HEIGHT, SCALE_FACTOR } from "./constants";
 import { Chart, ChartSection, LaserSection, Measure } from "./types";
 
 // To simplify drawing, convert laser positions which are percetanges [0, 1]
@@ -19,7 +19,7 @@ export function convertLaserPositions(
 	}
 }
 
-export function generateMeasureData(chart: Chart) {
+export function generateMeasureData(chart: Chart, scale: number) {
 	const measureData: Measure[] = [];
 	const timeSigs = chart.beat.time_sig;
 	let timeSig = timeSigs[0];
@@ -30,7 +30,7 @@ export function generateMeasureData(chart: Chart) {
 
 		timeSig = newTimeSig ?? timeSig;
 
-		const beatHeight = (PULSE_RESOLUTION * SCALE_FACTOR) / timeSig[1][1];
+		const beatHeight = (PULSE_RESOLUTION * scale) / timeSig[1][1];
 		const length = beatHeight * timeSig[1][0];
 
 		measureData.push({
@@ -95,19 +95,51 @@ export function getChartSections(measureData: Measure[]) {
 	return sections;
 }
 
-export function scaleChartPulses(chart: Chart) {
+export function getScale(chart: Chart) {
+	let allSlow = true;
+
+	for (const [pulse, bpm] of chart.beat.bpm) {
+		if (bpm > 128) {
+			allSlow = false;
+
+			break;
+		}
+	}
+
+	if (allSlow) {
+		return SCALE_FACTOR * 2;
+	}
+
+	let allFast = true;
+
+	for (const [pulse, bpm] of chart.beat.bpm) {
+		if (bpm < 512) {
+			allFast = false;
+
+			break;
+		}
+	}
+
+	if (allFast) {
+		return SCALE_FACTOR * 0.5;
+	}
+
+	return SCALE_FACTOR;
+}
+
+export function scaleChartPulses(chart: Chart, scale: number) {
 	for (const entry of chart.beat.bpm) {
-		entry[0] *= SCALE_FACTOR;
+		entry[0] *= scale;
 	}
 
 	if (chart.note?.bt) {
 		for (const lane of chart.note.bt) {
 			lane.forEach((note, i) => {
 				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
+					note[0] *= scale;
+					note[1] *= scale;
 				} else {
-					lane[i] = note * SCALE_FACTOR;
+					lane[i] = note * scale;
 				}
 			});
 		}
@@ -117,10 +149,10 @@ export function scaleChartPulses(chart: Chart) {
 		for (const lane of chart.note.fx) {
 			lane.forEach((note, i) => {
 				if (Array.isArray(note)) {
-					note[0] *= SCALE_FACTOR;
-					note[1] *= SCALE_FACTOR;
+					note[0] *= scale;
+					note[1] *= scale;
 				} else {
-					lane[i] = note * SCALE_FACTOR;
+					lane[i] = note * scale;
 				}
 			});
 		}
@@ -129,10 +161,10 @@ export function scaleChartPulses(chart: Chart) {
 	if (chart.note?.laser) {
 		for (const side of chart.note.laser) {
 			for (const section of side) {
-				section[0] *= SCALE_FACTOR;
+				section[0] *= scale;
 
 				for (const segment of section[1]) {
-					segment[0] *= SCALE_FACTOR;
+					segment[0] *= scale;
 				}
 			}
 		}
