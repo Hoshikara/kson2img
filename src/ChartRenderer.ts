@@ -97,7 +97,19 @@ export class ChartRenderer {
 					startPulse,
 					lasers,
 					curveTypes,
-					colors[laserIdx]
+					colors[laserIdx],
+					laserIdx,
+					false
+				);
+				this.drawLasers(
+					canvas,
+					layer[1],
+					startPulse,
+					lasers,
+					curveTypes,
+					"rgba(0, 0, 0, 0.40)",
+					laserIdx,
+					true
 				);
 			}
 
@@ -178,15 +190,15 @@ export class ChartRenderer {
 		leftGrad.addColorStop(0.5, "rgb(5, 15, 25");
 		leftGrad.addColorStop(1, "rgb(10, 25, 40");
 
-		rightGrad.addColorStop(0, "rgb(40, 10, 25");
-		rightGrad.addColorStop(0.5, "rgb(25, 5, 15");
-		rightGrad.addColorStop(1, "rgb(40, 10, 25");
+		rightGrad.addColorStop(0, "rgb(40, 10, 20");
+		rightGrad.addColorStop(0.5, "rgb(25, 5, 10");
+		rightGrad.addColorStop(1, "rgb(40, 10, 20");
 
 		ctx.fillStyle = leftGrad;
 		ctx.beginPath();
 		ctx.fillRect(x, 0, 5, h);
 
-		ctx.fillStyle = "rgba(10, 85, 100, 0.64)";
+		ctx.fillStyle = "rgba(30, 110, 100, 0.64)";
 		ctx.beginPath();
 		ctx.rect(x - 1, 0, 1, h);
 		ctx.rect(x + 5, 0, 1, h);
@@ -196,7 +208,7 @@ export class ChartRenderer {
 		ctx.beginPath();
 		ctx.fillRect(x + 46, 0, 5, h);
 
-		ctx.fillStyle = "rgba(110, 30, 70, 0.64)";
+		ctx.fillStyle = "rgba(130, 50, 80, 0.64)";
 		ctx.beginPath();
 		ctx.rect(x + 46 - 1, 0, 1, h);
 		ctx.rect(x + 46 + 5, 0, 1, h);
@@ -233,8 +245,15 @@ export class ChartRenderer {
 				ctx.fillStyle = "rgb(200, 200, 0)";
 				ctx.fillText(`${measure.n}/${measure.d}`, x - 1, y + 3);
 			} else {
-				ctx.fillStyle = "rgb(150, 150, 150)";
-				ctx.fillText((i + 1).toString().padStart(2, "0"), x - 1, y + 3);
+				const prevMeasure = this.measureData[i - 1];
+				const distance = prevMeasure
+					? (measure.start - prevMeasure.start) * this.scale
+					: 0;
+
+				if (i === 0 || distance > 3) {
+					ctx.fillStyle = "rgb(150, 150, 150)";
+					ctx.fillText((i + 1).toString().padStart(2, "0"), x - 1, y + 3);
+				}
 			}
 
 			for (const [start, bpm] of measure.bpmInfo) {
@@ -280,7 +299,7 @@ export class ChartRenderer {
 		notes.forEach((lane, laneIdx) => {
 			lane.forEach((note, noteIdx) => {
 				const isLong = Array.isArray(note);
-				let h = isFx ? 4 : 3;
+				let h = 3;
 				let pulse = 0;
 
 				if (isLong) {
@@ -329,10 +348,10 @@ export class ChartRenderer {
 						);
 
 						if (hasKeysound) {
-							grad.addColorStop(0, "rgb(255, 255, 55)");
-							grad.addColorStop(0.5, "rgb(255, 175, 55)");
-							grad.addColorStop(1, "rgb(255, 255, 55)");
-							ctx.fillStyle = "rgb(225, 125, 75)";
+							grad.addColorStop(0, "rgb(250, 250, 70)");
+							grad.addColorStop(0.5, "rgb(250, 190, 70)");
+							grad.addColorStop(1, "rgb(250, 250, 70)");
+							ctx.fillStyle = "rgb(250, 160, 100)";
 						} else {
 							grad.addColorStop(0, "rgb(250, 180, 0)");
 							grad.addColorStop(0.5, "rgb(250, 125, 0)");
@@ -376,7 +395,9 @@ export class ChartRenderer {
 		sectionStartPulse: kson.Pulse,
 		laserSections: LaserSection[],
 		curveTypes: number[][],
-		color: string
+		color: string,
+		laserIdx: number,
+		isInside: boolean
 	) {
 		const NORMAL_X = 43.5;
 		const WIDE_X = 20.5;
@@ -384,10 +405,13 @@ export class ChartRenderer {
 		const SLAM_HEIGHT = 6;
 		const SLAM_END_HEIGHT = 5;
 
-		ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+		if (!isInside) {
+			ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+		}
 
 		laserSections.forEach((section, sectionIdx) => {
 			const [startPulse, segments, wideVal] = section;
+			const indicatorOffset = wideVal === 1 ? 0 : laserIdx === 0 ? -0.5 : 0.5;
 			const x0 = segments[0][1][0];
 			let doesEndWithSlam = false;
 
@@ -397,27 +421,33 @@ export class ChartRenderer {
 				canvas.height - 17 - startPulse + sectionStartPulse
 			);
 
-			// Laser start indicator
-			ctx.beginPath();
-			ctx.fillStyle = "rgb(255, 255, 155)";
-			ctx.fillRect(x0 - HALF_LASER, 0, HALF_LASER * 2, 1);
+			if (isInside) {
+				ctx.filter = "blur(1px)";
+			}
+
+			if (!isInside) {
+				// Laser start indicator
+				ctx.beginPath();
+				ctx.fillStyle = "rgb(255, 255, 155)";
+				ctx.fillRect(x0 - (HALF_LASER - 0.5), 0, (HALF_LASER - 0.5) * 2, 1);
+
+				ctx.beginPath();
+				ctx.strokeStyle = color;
+				ctx.lineWidth = 1.5;
+				ctx.moveTo(x0 + indicatorOffset - (HALF_LASER - 0.5), 6.5);
+				ctx.lineTo(x0 + indicatorOffset, 2.5);
+				ctx.lineTo(x0 + indicatorOffset + (HALF_LASER - 0.5), 6.5);
+				ctx.stroke();
+			}
 
 			ctx.beginPath();
-			ctx.strokeStyle = color;
-			ctx.lineWidth = 2;
-			ctx.moveTo(x0 - HALF_LASER, 7.5);
-			ctx.lineTo(x0, 3.5);
-			ctx.lineTo(x0 + HALF_LASER, 7.5);
-			ctx.stroke();
-
-			ctx.beginPath();
-			ctx.moveTo(0, 0);
 
 			// Create a path upwards on the left side of the laser
 			segments.forEach((segment, segmentIdx) => {
 				const [x1, x2] = segment[1];
 				const y = -segment[0];
 				const isSlam = x1 !== x2;
+				const pathFunc = segmentIdx === 0 ? ctx.moveTo : ctx.lineTo;
 
 				if (isSlam) {
 					const isLeftToRight = x1 < x2;
@@ -426,8 +456,11 @@ export class ChartRenderer {
 					const curveStartSegment = segments[segmentIdx + 1];
 
 					if (isLeftToRight) {
-						ctx.lineTo(x1 - HALF_LASER, y);
-						ctx.lineTo(x1 - HALF_LASER, y - SLAM_HEIGHT);
+						pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
+						ctx.lineTo(
+							x1 - HALF_LASER + (isInside ? 1 : 0),
+							y - SLAM_HEIGHT + (isInside ? 1 : 0)
+						);
 
 						if (flowsIntoCurve && curveStartSegment) {
 							const cx1 = curveStartSegment[1][0];
@@ -438,26 +471,50 @@ export class ChartRenderer {
 							// x2 < cx1 means the curve follows the direction of the slam
 							// otherwise it goes the opposite direction
 
-							ctx.lineTo(cx1 + offset, y - SLAM_HEIGHT);
+							ctx.lineTo(
+								cx1 + offset + (isInside ? 1 : 0),
+								y - SLAM_HEIGHT + (isInside ? 1 : 0)
+							);
 						} else {
-							ctx.lineTo(x2 - HALF_LASER, y - SLAM_HEIGHT);
+							ctx.lineTo(
+								x2 - HALF_LASER + (isInside ? 1 : 0),
+								y - SLAM_HEIGHT + (isInside ? 1 : 0)
+							);
 						}
 					} else {
-						ctx.lineTo(x1 - HALF_LASER, y);
-						ctx.lineTo(x2 - HALF_LASER, y);
+						if (isInside) {
+							pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
+							ctx.lineTo(
+								x1 - HALF_LASER + (isInside ? 1 : 0),
+								y - (isInside ? 1 : 0)
+							);
+						} else {
+							pathFunc.call(
+								ctx,
+								x1 - HALF_LASER + (isInside ? 1 : 0),
+								y - (isInside ? 1 : 0)
+							);
+						}
+						ctx.lineTo(
+							x2 - HALF_LASER + (isInside ? 1 : 0),
+							y - (isInside ? 1 : 0)
+						);
 
 						if (!flowsIntoCurve) {
-							ctx.lineTo(x2 - HALF_LASER, y - SLAM_HEIGHT);
+							ctx.lineTo(x2 - HALF_LASER + (isInside ? 1 : 0), y - SLAM_HEIGHT);
 						}
 					}
 
 					if (segmentIdx === segments.length - 1) {
 						doesEndWithSlam = true;
 
-						ctx.lineTo(x2 - HALF_LASER, y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
+						ctx.lineTo(
+							x2 - HALF_LASER + (isInside ? 1 : 0),
+							y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
+						);
 					}
 				} else {
-					ctx.lineTo(x1 - HALF_LASER, y);
+					pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
 				}
 			});
 
@@ -472,7 +529,10 @@ export class ChartRenderer {
 					const isSlam = x1 !== x2;
 
 					if (doesEndWithSlam && segmentIdx === 0) {
-						ctx.lineTo(x2 + HALF_LASER, y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
+						ctx.lineTo(
+							x2 + HALF_LASER - (isInside ? 1 : 0),
+							y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
+						);
 					}
 
 					if (isSlam) {
@@ -484,25 +544,47 @@ export class ChartRenderer {
 
 						if (isLeftToRight) {
 							if (!flowsIntoCurve) {
-								ctx.lineTo(x2 + HALF_LASER, y - SLAM_HEIGHT);
+								ctx.lineTo(
+									x2 + HALF_LASER - (isInside ? 1 : 0),
+									y - SLAM_HEIGHT
+								);
 							}
 
-							ctx.lineTo(x2 + HALF_LASER, y);
-							ctx.lineTo(x1 + HALF_LASER, y);
+							ctx.lineTo(
+								x2 + HALF_LASER - (isInside ? 1 : 0),
+								y - (isInside ? 1 : 0)
+							);
+							ctx.lineTo(
+								x1 + HALF_LASER - (isInside ? 1 : 0),
+								y - (isInside ? 1 : 0)
+							);
+
+							if (isInside) {
+								ctx.lineTo(x1 + HALF_LASER - (isInside ? 1 : 0), y);
+							}
 						} else {
 							if (flowsIntoCurve && prevCurveSegment) {
 								const cx1 = prevCurveSegment[1][0];
 								const offset = cx1 < x2 ? -HALF_LASER : HALF_LASER;
 
-								ctx.lineTo(cx1 + offset, y - SLAM_HEIGHT);
+								ctx.lineTo(
+									cx1 + offset + (isInside ? 1 : 0),
+									y - SLAM_HEIGHT + (isInside ? 1 : 0)
+								);
 							}
 
-							ctx.lineTo(x2 + HALF_LASER, y - SLAM_HEIGHT);
-							ctx.lineTo(x1 + HALF_LASER, y - SLAM_HEIGHT);
-							ctx.lineTo(x1 + HALF_LASER, y);
+							ctx.lineTo(
+								x2 + HALF_LASER - (isInside ? 1 : 0),
+								y - SLAM_HEIGHT + (isInside ? 1 : 0)
+							);
+							ctx.lineTo(
+								x1 + HALF_LASER - (isInside ? 1 : 0),
+								y - SLAM_HEIGHT + (isInside ? 1 : 0)
+							);
+							ctx.lineTo(x1 + HALF_LASER - (isInside ? 1 : 0), y);
 						}
 					} else {
-						ctx.lineTo(x2 + HALF_LASER, y);
+						ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y);
 					}
 				});
 

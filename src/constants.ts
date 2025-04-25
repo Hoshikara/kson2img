@@ -7,8 +7,8 @@ export const LANE_WIDTH = 10;
 export const SCALE_FACTOR = 0.2;
 
 export const LASER_COLORS = [
-	"rgba(60, 180, 255, 0.64)",
-	"rgba(255, 80, 180, 0.64)",
+	"rgba(80, 195, 255, 0.92)",
+	"rgba(240, 80, 160, 0.92)",
 ];
 
 export const LASER_COLORS_MIRROR = LASER_COLORS.slice().reverse();
