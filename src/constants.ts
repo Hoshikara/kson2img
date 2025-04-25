@@ -7,7 +7,7 @@ export const LANE_WIDTH = 10;
 export const SCALE_FACTOR = 0.2;
 
 export const LASER_COLORS = [
-	"rgba(80, 195, 255, 0.92)",
+	"rgba(80, 190, 255, 0.92)",
 	"rgba(240, 80, 160, 0.92)",
 ];
 

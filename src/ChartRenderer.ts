@@ -98,7 +98,6 @@ export class ChartRenderer {
 					lasers,
 					curveTypes,
 					colors[laserIdx],
-					laserIdx,
 					false
 				);
 				this.drawLasers(
@@ -108,7 +107,6 @@ export class ChartRenderer {
 					lasers,
 					curveTypes,
 					"rgba(0, 0, 0, 0.40)",
-					laserIdx,
 					true
 				);
 			}
@@ -349,7 +347,7 @@ export class ChartRenderer {
 
 						if (hasKeysound) {
 							grad.addColorStop(0, "rgb(250, 250, 70)");
-							grad.addColorStop(0.5, "rgb(250, 190, 70)");
+							grad.addColorStop(0.5, "rgb(250, 180, 50)");
 							grad.addColorStop(1, "rgb(250, 250, 70)");
 							ctx.fillStyle = "rgb(250, 160, 100)";
 						} else {
@@ -396,7 +394,6 @@ export class ChartRenderer {
 		laserSections: LaserSection[],
 		curveTypes: number[][],
 		color: string,
-		laserIdx: number,
 		isInside: boolean
 	) {
 		const NORMAL_X = 43.5;
@@ -411,7 +408,6 @@ export class ChartRenderer {
 
 		laserSections.forEach((section, sectionIdx) => {
 			const [startPulse, segments, wideVal] = section;
-			const indicatorOffset = wideVal === 1 ? 0 : laserIdx === 0 ? -0.5 : 0.5;
 			const x0 = segments[0][1][0];
 			let doesEndWithSlam = false;
 
@@ -434,9 +430,9 @@ export class ChartRenderer {
 				ctx.beginPath();
 				ctx.strokeStyle = color;
 				ctx.lineWidth = 1.5;
-				ctx.moveTo(x0 + indicatorOffset - (HALF_LASER - 0.5), 6.5);
-				ctx.lineTo(x0 + indicatorOffset, 2.5);
-				ctx.lineTo(x0 + indicatorOffset + (HALF_LASER - 0.5), 6.5);
+				ctx.moveTo(x0 - (HALF_LASER - 0.5), 6.5);
+				ctx.lineTo(x0, 2.5);
+				ctx.lineTo(x0 + (HALF_LASER - 0.5), 6.5);
 				ctx.stroke();
 			}
 
