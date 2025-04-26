@@ -419,6 +419,8 @@ export class ChartRenderer {
 
 			if (isInside) {
 				ctx.filter = "blur(1px)";
+			} else {
+				ctx.filter = "saturate(1.5)";
 			}
 
 			if (!isInside) {
