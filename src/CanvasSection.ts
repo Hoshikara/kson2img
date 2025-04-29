@@ -43,7 +43,16 @@ export class CanvasSection {
 				this.ctx.scale(-1, 1);
 			}
 
-			this.ctx.drawImage(layer[0], 0, 0);
+			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
+				this.ctx.drawImage(layer[0], 0, 0);
+				this.ctx.drawImage(layer[0], 0, 0);
+				this.ctx.drawImage(layer[0], 0, 0);
+				this.ctx.drawImage(layer[0], 0, 0);
+				this.ctx.drawImage(layer[0], 0, 0);
+				this.ctx.drawImage(layer[0], 0, 0);
+			} else {
+				this.ctx.drawImage(layer[0], 0, 0);
+			}
 
 			if (this.mirror && i !== LayerOrder.Measure && i !== LayerOrder.Lane) {
 				this.ctx.restore();

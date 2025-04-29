@@ -106,7 +106,7 @@ export class ChartRenderer {
 					startPulse,
 					lasers,
 					curveTypes,
-					"rgba(0, 0, 0, 0.40)",
+					"rgba(0, 0, 0, 0.46)",
 					true
 				);
 			}
@@ -420,7 +420,7 @@ export class ChartRenderer {
 			if (isInside) {
 				ctx.filter = "blur(1px)";
 			} else {
-				ctx.filter = "saturate(1.5)";
+				ctx.filter = "saturate(2)";
 			}
 
 			if (!isInside) {
