@@ -410,6 +410,7 @@ export class ChartRenderer {
 			const [startPulse, segments, wideVal] = section;
 			const x0 = segments[0][1][0];
 			let doesEndWithSlam = false;
+			let extendSegment = false;
 
 			ctx.save();
 			ctx.translate(
@@ -512,7 +513,31 @@ export class ChartRenderer {
 						);
 					}
 				} else {
-					pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
+					const isLast = segmentIdx === segments.length - 1;
+					const isStraightSegment = x1 === x2;
+					const prevSegment = segments[segmentIdx - 1];
+					const isSmallSegmentAfterSlam =
+						prevSegment &&
+						prevSegment[1][0] !== prevSegment[1][1] &&
+						segment[0] - prevSegment[0] <= SLAM_HEIGHT;
+					const isOnlySegment = segments.length === 1;
+
+					if (isOnlySegment) {
+						extendSegment = true;
+
+						ctx.moveTo(x1 - HALF_LASER + (isInside ? 1 : 0), y);
+						ctx.lineTo(x1 - HALF_LASER + (isInside ? 1 : 0), y - SLAM_HEIGHT);
+					} else if (isLast && isStraightSegment && isSmallSegmentAfterSlam) {
+						extendSegment = true;
+
+						pathFunc.call(
+							ctx,
+							x1 - HALF_LASER + (isInside ? 1 : 0),
+							y - SLAM_HEIGHT
+						);
+					} else {
+						pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
+					}
 				}
 			});
 
@@ -526,11 +551,15 @@ export class ChartRenderer {
 					const y = -segment[0];
 					const isSlam = x1 !== x2;
 
-					if (doesEndWithSlam && segmentIdx === 0) {
-						ctx.lineTo(
-							x2 + HALF_LASER - (isInside ? 1 : 0),
-							y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
-						);
+					if (segmentIdx === 0) {
+						if (doesEndWithSlam) {
+							ctx.lineTo(
+								x2 + HALF_LASER - (isInside ? 1 : 0),
+								y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
+							);
+						} else if (extendSegment) {
+							ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - SLAM_HEIGHT);
+						}
 					}
 
 					if (isSlam) {

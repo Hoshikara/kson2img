@@ -1,4 +1,5 @@
 node_modules
 src/sandbox
+src/sandbox-2
 *.js
 TODO.md
