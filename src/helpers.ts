@@ -22,11 +22,12 @@ export function convertLaserPositions(
 export function generateMeasureData(chart: Chart, scale: number) {
 	const measureData: Measure[] = [];
 	const timeSigs = chart.beat.time_sig;
-	let timeSig = timeSigs[0];
+	let timeSig =
+		timeSigs.filter(([measureIdx]) => measureIdx === 0).pop() ?? timeSigs[0];
 	let startPulse = 0;
 
 	for (let i = 0; i < chart.impl.endMeasure; i++) {
-		const newTimeSig = timeSigs.find((timeSig) => timeSig[0] === i);
+		const newTimeSig = timeSigs.filter((timeSig) => timeSig[0] === i).pop();
 
 		timeSig = newTimeSig ?? timeSig;
 
