@@ -254,15 +254,18 @@ export class ChartRenderer {
 				}
 			}
 
-			for (const [start, bpm] of measure.bpmInfo) {
-				if (bpm !== prevBpm) {
+			measure.bpmInfo.forEach(([start, bpm], i, self) => {
+				const nextPulse = self[i + 1]?.[0] ?? -1;
+				const doesOverlap = nextPulse === start;
+
+				if (!doesOverlap && bpm !== prevBpm) {
 					ctx.textAlign = "left";
 					ctx.fillStyle = "rgb(0, 200, 0)";
 					ctx.fillText(`${bpm}`, x + 55, y - start + 3);
 
 					prevBpm = bpm;
 				}
-			}
+			});
 
 			if (measure.stops) {
 				for (const stop of measure.stops) {

@@ -1,4 +1,4 @@
-import { PULSE_RESOLUTION } from "../kson-ts/types";
+import { Pulse, PULSE_RESOLUTION } from "../kson-ts/types";
 import { CANVAS_HEIGHT, SCALE_FACTOR } from "./constants";
 import { Chart, ChartSection, LaserSection, Measure } from "./types";
 
@@ -96,32 +96,44 @@ export function getChartSections(measureData: Measure[]) {
 	return sections;
 }
 
+function getModeBPM(chart: Chart) {
+	const bpmToPulseDuration: { [bpm: string]: Pulse } = {};
+	const lastPulse = chart.impl.endMeasure * PULSE_RESOLUTION;
+	let modeBPM = chart.beat.bpm[0][1];
+	let mostPulses = -1;
+
+	chart.beat.bpm.forEach(([pulse, bpm], i, self) => {
+		const bpmStr = bpm.toString();
+		const nextPulse = self[i + 1]?.[0] ?? lastPulse;
+		const duration = nextPulse - pulse;
+
+		if (!bpmToPulseDuration[bpmStr]) {
+			bpmToPulseDuration[bpmStr] = duration;
+		} else {
+			bpmToPulseDuration[bpmStr] += duration;
+		}
+	});
+
+	for (const [bpm, pulses] of Object.entries(bpmToPulseDuration)) {
+		if (pulses > mostPulses) {
+			modeBPM = Number(bpm);
+			mostPulses = pulses;
+		}
+	}
+
+	return modeBPM;
+}
+
 export function getScale(chart: Chart) {
-	let allSlow = true;
+	const modeBPM = getModeBPM(chart);
 
-	for (const [pulse, bpm] of chart.beat.bpm) {
-		if (bpm > 128) {
-			allSlow = false;
-
-			break;
-		}
-	}
-
-	if (allSlow) {
+	if (modeBPM < 32) {
+		return SCALE_FACTOR * 8;
+	} else if (modeBPM < 64) {
+		return SCALE_FACTOR * 4;
+	} else if (modeBPM < 128) {
 		return SCALE_FACTOR * 2;
-	}
-
-	let allFast = true;
-
-	for (const [pulse, bpm] of chart.beat.bpm) {
-		if (bpm < 512) {
-			allFast = false;
-
-			break;
-		}
-	}
-
-	if (allFast) {
+	} else if (modeBPM >= 512) {
 		return SCALE_FACTOR * 0.5;
 	}
 
