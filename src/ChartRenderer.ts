@@ -334,9 +334,9 @@ export class ChartRenderer {
 					if (!onlyShorts) {
 						if (isFx) {
 							ctx.fillStyle = "rgba(230, 140, 80, 0.5)";
-							ctx.fillRect(x, y, 18, h);
+							ctx.fillRect(x, y, 19, h);
 
-							ctx.fillStyle = "rgb(230, 140, 80, 0.75)";
+							ctx.fillStyle = "rgb(230, 140, 80, 0.7)";
 							ctx.fillRect(x, y, 1, h);
 							ctx.fillRect(x + 18, y, 1, h);
 						} else {
