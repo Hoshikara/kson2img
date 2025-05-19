@@ -1,4 +1,10 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, LayerOrder } from "./constants";
+import {
+	TRACK_ROLLOVER,
+	CANVAS_W,
+	CANVAS_H,
+	CANVAS_PADDING,
+	LAYER_ORDER,
+} from "./constants";
 import { ChartSection, Measure } from "./types";
 import {
 	createCanvas,
@@ -15,14 +21,14 @@ export class CanvasSection {
 	mirror: boolean;
 
 	constructor(section: ChartSection, mirror: boolean) {
-		this.canvas = createCanvas(CANVAS_WIDTH, section.height);
+		this.canvas = createCanvas(CANVAS_W, section.height);
 		this.ctx = this.canvas.getContext("2d");
 		this.chartSection = section;
 		this.layers = [];
 		this.mirror = mirror;
 
-		for (let i = 0; i < LayerOrder.MAX; i++) {
-			const currCanvas = createCanvas(CANVAS_WIDTH, section.height);
+		for (let i = 0; i < LAYER_ORDER.MAX; i++) {
+			const currCanvas = createCanvas(CANVAS_W, section.height);
 
 			this.layers.push([currCanvas, currCanvas.getContext("2d")]);
 		}
@@ -30,20 +36,20 @@ export class CanvasSection {
 
 	drawLayers() {
 		this.layers.forEach((layer, i) => {
-			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
+			if (i === LAYER_ORDER.Laser1 || i === LAYER_ORDER.Laser2) {
 				this.ctx.globalCompositeOperation = "screen";
 			} else {
 				this.ctx.globalCompositeOperation = "source-over";
 			}
 
 			// If mirror, mirror horizontally
-			if (this.mirror && i !== LayerOrder.Measure && i !== LayerOrder.Lane) {
+			if (this.mirror && i !== LAYER_ORDER.Measure && i !== LAYER_ORDER.Lane) {
 				this.ctx.save();
 				this.ctx.translate(this.canvas.width, 0);
 				this.ctx.scale(-1, 1);
 			}
 
-			if (i === LayerOrder.Laser1 || i === LayerOrder.Laser2) {
+			if (i === LAYER_ORDER.Laser1 || i === LAYER_ORDER.Laser2) {
 				this.ctx.drawImage(layer[0], 0, 0);
 				this.ctx.drawImage(layer[0], 0, 0);
 				this.ctx.drawImage(layer[0], 0, 0);
@@ -54,7 +60,7 @@ export class CanvasSection {
 				this.ctx.drawImage(layer[0], 0, 0);
 			}
 
-			if (this.mirror && i !== LayerOrder.Measure && i !== LayerOrder.Lane) {
+			if (this.mirror && i !== LAYER_ORDER.Measure && i !== LAYER_ORDER.Lane) {
 				this.ctx.restore();
 			}
 		});
@@ -64,8 +70,8 @@ export class CanvasSection {
 		this.drawLayers();
 
 		const canvas = createCanvas(
-			CANVAS_WIDTH * this.chartSection.numCols,
-			CANVAS_HEIGHT + 32 + 16
+			CANVAS_W * this.chartSection.numCols,
+			CANVAS_H + TRACK_ROLLOVER * 2 + CANVAS_PADDING * 2
 		);
 		const ctx = canvas.getContext("2d");
 		const img = await loadImage(this.canvas.toBuffer("image/png"));
@@ -80,18 +86,18 @@ export class CanvasSection {
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 		for (const measure of measureData) {
-			if (height + measure.length > CANVAS_HEIGHT) {
-				const sectionHeight = height + 32;
+			if (height + measure.length > CANVAS_H) {
+				const sectionHeight = height + TRACK_ROLLOVER * 2;
 
 				ctx.drawImage(
 					img,
 					0,
 					y - sectionHeight,
-					CANVAS_WIDTH,
+					CANVAS_W,
 					sectionHeight,
-					x * CANVAS_WIDTH,
-					CANVAS_HEIGHT - height + 8,
-					CANVAS_WIDTH,
+					x * CANVAS_W,
+					CANVAS_H - height + CANVAS_PADDING,
+					CANVAS_W,
 					sectionHeight
 				);
 
@@ -107,13 +113,13 @@ export class CanvasSection {
 		ctx.drawImage(
 			img,
 			0,
-			y - (height + 32),
-			CANVAS_WIDTH,
-			height + 32,
-			x * CANVAS_WIDTH,
-			CANVAS_HEIGHT - height + 8,
-			CANVAS_WIDTH,
-			height + 32
+			y - (height + TRACK_ROLLOVER * 2),
+			CANVAS_W,
+			height + TRACK_ROLLOVER * 2,
+			x * CANVAS_W,
+			CANVAS_H - height + CANVAS_PADDING,
+			CANVAS_W,
+			height + TRACK_ROLLOVER * 2
 		);
 
 		return canvas.toBuffer("image/png");

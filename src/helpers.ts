@@ -1,8 +1,8 @@
 import { Pulse, PULSE_RESOLUTION } from "../kson-ts/types";
-import { CANVAS_HEIGHT, SCALE_FACTOR } from "./constants";
+import { CANVAS_H, SCALE_FACTOR } from "./constants";
 import { Chart, ChartSection, LaserSection, Measure } from "./types";
 
-// To simplify drawing, convert laser positions which are percetanges [0, 1]
+// To simplify drawing, convert laser positions which are percentages [0, 1]
 // to pixel positions for the track
 export function convertLaserPositions(
 	lasers: [LaserSection[], LaserSection[]]
@@ -61,11 +61,11 @@ export function getChartSections(measureData: Measure[]) {
 	let startPulse = 0;
 
 	measureData.forEach((measure, i) => {
-		if (height + measure.length > CANVAS_HEIGHT) {
+		if (height + measure.length > CANVAS_H) {
 			height = 0;
 			numCols++;
 
-			if (numCols * CANVAS_HEIGHT > 30000) {
+			if (numCols * CANVAS_H > 30000) {
 				sections.push({
 					height: sectionHeight,
 					numCols,

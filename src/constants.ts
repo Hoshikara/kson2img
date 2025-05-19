@@ -1,8 +1,15 @@
-export const CANVAS_WIDTH = 133;
+export const LANE_W = 10;
+export const LASER_LANE_W = 7;
 
-export const CANVAS_HEIGHT = 960;
+export const TRACK_X = 44;
+export const TRACK_W = LANE_W * 4 + LASER_LANE_W * 2 - 1;
+// Amount that leads into/out of a column
+export const TRACK_ROLLOVER = 16;
 
-export const LANE_WIDTH = 10;
+export const CANVAS_W = TRACK_X + TRACK_W + TRACK_X;
+export const CANVAS_H = 960;
+// Empty space at the top and bottom of renders
+export const CANVAS_PADDING = 8;
 
 export const SCALE_FACTOR = 0.2;
 
@@ -13,7 +20,7 @@ export const LASER_COLORS = [
 
 export const LASER_COLORS_MIRROR = LASER_COLORS.slice().reverse();
 
-export const enum LayerOrder {
+export const enum LAYER_ORDER {
 	Lane,
 	Measure,
 	FXLong,

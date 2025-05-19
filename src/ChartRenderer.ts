@@ -1,12 +1,24 @@
 import * as kson from "../kson-ts/types";
 import { Chart, ChartSection, LaserSection, Measure } from "./types";
 import {
-	CANVAS_HEIGHT,
-	CANVAS_WIDTH,
-	LANE_WIDTH,
+	createCanvas,
+	loadImage,
+	type Canvas,
+	type SKRSContext2D,
+} from "@napi-rs/canvas";
+import { CanvasSection } from "./CanvasSection";
+import {
+	CANVAS_W,
+	CANVAS_H,
+	LANE_W,
 	LASER_COLORS,
 	LASER_COLORS_MIRROR,
-	LayerOrder,
+	LASER_LANE_W,
+	LAYER_ORDER,
+	TRACK_X,
+	TRACK_W,
+	TRACK_ROLLOVER,
+	CANVAS_PADDING,
 } from "./constants";
 import {
 	convertLaserPositions,
@@ -15,13 +27,6 @@ import {
 	getScale,
 	scaleChartPulses,
 } from "./helpers";
-import {
-	createCanvas,
-	loadImage,
-	type Canvas,
-	type SKRSContext2D,
-} from "@napi-rs/canvas";
-import { CanvasSection } from "./CanvasSection";
 
 export class ChartRenderer {
 	chart: Chart;
@@ -62,12 +67,12 @@ export class ChartRenderer {
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			ctx.fill();
 
-			this.drawLane(canvas, layers[LayerOrder.Lane][1]);
-			this.drawMeasures(canvas, layers[LayerOrder.Measure][1], chartSection);
+			this.drawTrack(canvas, layers[LAYER_ORDER.Lane][1]);
+			this.drawMeasures(canvas, layers[LAYER_ORDER.Measure][1], chartSection);
 
-			for (let j = LayerOrder.FXLong; j <= LayerOrder.BTLong; j++) {
+			for (let j = LAYER_ORDER.FXLong; j <= LAYER_ORDER.BTLong; j++) {
 				const layer = layers[j];
-				const isFx = j === LayerOrder.FXLong;
+				const isFx = j === LAYER_ORDER.FXLong;
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 
 				this.drawNotes(
@@ -83,9 +88,9 @@ export class ChartRenderer {
 				);
 			}
 
-			for (let j = LayerOrder.Laser1; j < LayerOrder.FXShort; j++) {
+			for (let j = LAYER_ORDER.Laser1; j < LAYER_ORDER.FXShort; j++) {
 				const layer = layers[j];
-				const laserIdx = j - LayerOrder.Laser1;
+				const laserIdx = j - LAYER_ORDER.Laser1;
 				const lasers = (this.chart.note?.laser?.[laserIdx] ??
 					[]) as LaserSection[];
 				const curveTypes = this.chart.impl.laserCurveTypes[laserIdx];
@@ -111,9 +116,9 @@ export class ChartRenderer {
 				);
 			}
 
-			for (let j = LayerOrder.FXShort; j <= LayerOrder.BTShort; j++) {
+			for (let j = LAYER_ORDER.FXShort; j <= LAYER_ORDER.BTShort; j++) {
 				const layer = layers[j];
-				const isFx = j === LayerOrder.FXShort;
+				const isFx = j === LAYER_ORDER.FXShort;
 				const notes = (isFx ? this.chart.note?.fx : this.chart.note?.bt) ?? [];
 				const keySounds = isFx ? this.chart.impl.fxKeySounds : undefined;
 
@@ -144,12 +149,12 @@ export class ChartRenderer {
 		const widths: number[] = [];
 
 		for (const section of this.canvasSections) {
-			widths.push(CANVAS_WIDTH * section.chartSection.numCols);
+			widths.push(CANVAS_W * section.chartSection.numCols);
 		}
 
 		const canvas = createCanvas(
 			widths.reduce((a, b) => a + b, 0),
-			CANVAS_HEIGHT + 32 + 16
+			CANVAS_H + TRACK_ROLLOVER * 2 + CANVAS_PADDING * 2
 		);
 		const ctx = canvas.getContext("2d");
 		let x = 0;
@@ -165,22 +170,22 @@ export class ChartRenderer {
 		return canvas.toBuffer("image/png");
 	}
 
-	drawLane(canvas: Canvas, ctx: SKRSContext2D) {
-		const x = 56;
+	drawTrack(canvas: Canvas, ctx: SKRSContext2D) {
+		const x = TRACK_X + LASER_LANE_W;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.fillStyle = "rgb(50, 50, 50)";
 
-		for (let i = 0; i < 3; i++) {
+		for (let i = 1; i < 4; i++) {
 			ctx.beginPath();
-			ctx.fillRect(x + i * LANE_WIDTH, 0, 1, canvas.height);
+			ctx.fillRect(x + i * LANE_W - 1, 0, 1, canvas.height);
 		}
 
 		this.drawLaserLanes(ctx, canvas.height);
 	}
 
 	drawLaserLanes(ctx: SKRSContext2D, h: number) {
-		const x = 41;
+		const x = TRACK_X + 1;
 		const leftGrad = ctx.createLinearGradient(x, 0, x + 5, 0);
 		const rightGrad = ctx.createLinearGradient(x + 46, 0, x + 46 + 5, 0);
 
@@ -214,7 +219,7 @@ export class ChartRenderer {
 	}
 
 	drawMeasures(canvas: Canvas, ctx: SKRSContext2D, section: ChartSection) {
-		const x = 40;
+		const x = TRACK_X;
 		let y = canvas.height - 17;
 		let prevBpm = -1;
 
@@ -228,13 +233,18 @@ export class ChartRenderer {
 
 			ctx.fillStyle = "rgb(150, 150, 150)";
 			ctx.beginPath();
-			ctx.fillRect(x, y, 53, 1);
+			ctx.fillRect(x, y, TRACK_W, 1);
 
 			ctx.fillStyle = "rgb(50, 50, 50)";
 
 			for (let j = 1; j <= measure.n; j++) {
 				ctx.beginPath();
-				ctx.fillRect(x + 7, y - j * beatHeight, 39, 1);
+				ctx.fillRect(
+					x + LASER_LANE_W,
+					y - j * beatHeight,
+					TRACK_W - LASER_LANE_W * 2,
+					1
+				);
 			}
 
 			ctx.textAlign = "right";
@@ -261,7 +271,7 @@ export class ChartRenderer {
 				if (!doesOverlap && bpm !== prevBpm) {
 					ctx.textAlign = "left";
 					ctx.fillStyle = "rgb(0, 200, 0)";
-					ctx.fillText(`${bpm}`, x + 55, y - start + 3);
+					ctx.fillText(`${bpm}`, x + TRACK_W + 2, y - start + 3);
 
 					prevBpm = bpm;
 				}
@@ -274,7 +284,12 @@ export class ChartRenderer {
 
 					ctx.fillStyle = "rgba(255, 0, 0, 0.32)";
 					ctx.beginPath();
-					ctx.fillRect(x + 7, y - start * this.scale - h, 39, h);
+					ctx.fillRect(
+						x + LASER_LANE_W,
+						y - start * this.scale - h,
+						TRACK_W - LASER_LANE_W * 2,
+						h
+					);
 				}
 			}
 
@@ -293,7 +308,7 @@ export class ChartRenderer {
 		onlyLongs?: boolean,
 		onlyShorts?: boolean
 	) {
-		const startX = 47;
+		const startX = TRACK_X + LASER_LANE_W;
 
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -310,7 +325,7 @@ export class ChartRenderer {
 					pulse = note;
 				}
 
-				const x = startX + laneIdx * (isFx ? LANE_WIDTH * 2 : LANE_WIDTH);
+				const x = startX + laneIdx * (isFx ? LANE_W * 2 : LANE_W);
 				const y = canvas.height - 17 - pulse - h + sectionStartPulse;
 
 				ctx.beginPath();
@@ -344,7 +359,7 @@ export class ChartRenderer {
 						const grad = ctx.createLinearGradient(
 							x + 1,
 							0,
-							x + (LANE_WIDTH * 2 - 3),
+							x + (LANE_W * 2 - 3),
 							0
 						);
 
@@ -369,20 +384,20 @@ export class ChartRenderer {
 						if (onFX) {
 							if (laneIdx === 0 || laneIdx === 2) {
 								ctx.fillStyle = "rgb(130, 140, 160)";
-								ctx.fillRect(x + 1, y, LANE_WIDTH - 2, h);
+								ctx.fillRect(x + 1, y, LANE_W - 2, h);
 								ctx.fillStyle = "rgb(235, 245, 255)";
-								ctx.fillRect(x + 2, y + 1, LANE_WIDTH - 4, h - 2);
+								ctx.fillRect(x + 2, y + 1, LANE_W - 4, h - 2);
 							} else {
 								ctx.fillStyle = "rgb(130, 140, 160)";
-								ctx.fillRect(x, y, LANE_WIDTH - 2, h);
+								ctx.fillRect(x, y, LANE_W - 2, h);
 								ctx.fillStyle = "rgb(235, 245, 255)";
-								ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 4, h - 2);
+								ctx.fillRect(x + 1, y + 1, LANE_W - 4, h - 2);
 							}
 						} else {
 							ctx.fillStyle = "rgb(130, 140, 160)";
-							ctx.fillRect(x, y, LANE_WIDTH - 1, h);
+							ctx.fillRect(x, y, LANE_W - 1, h);
 							ctx.fillStyle = "rgb(235, 245, 255)";
-							ctx.fillRect(x + 1, y + 1, LANE_WIDTH - 3, h - 2);
+							ctx.fillRect(x + 1, y + 1, LANE_W - 3, h - 2);
 						}
 					}
 				}
@@ -399,14 +414,17 @@ export class ChartRenderer {
 		color: string,
 		isInside: boolean
 	) {
-		const NORMAL_X = 43.5;
-		const WIDE_X = 20.5;
+		// Center of left laser lane
+		const NORMAL_X = TRACK_X + LASER_LANE_W * 0.5;
+		// Center of left laser lane - 23
+		// 23 is half the distance between the centers of both laser lanes
+		const WIDE_X = NORMAL_X - 23;
 		const HALF_LASER = 4;
 		const SLAM_HEIGHT = 6;
 		const SLAM_END_HEIGHT = 5;
 
 		if (!isInside) {
-			ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+			ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 		}
 
 		laserSections.forEach((section, sectionIdx) => {
