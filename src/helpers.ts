@@ -99,18 +99,20 @@ export function getChartSections(measureData: Measure[]) {
 function getModeBPM(chart: Chart) {
 	const bpmToPulseDuration: { [bpm: string]: Pulse } = {};
 	const lastPulse = chart.impl.endMeasure * PULSE_RESOLUTION;
-	let modeBPM = chart.beat.bpm[0][1];
+	let modeBPM = chart.beat.bpm[0][1] ?? 0;
 	let mostPulses = -1;
 
 	chart.beat.bpm.forEach(([pulse, bpm], i, self) => {
-		const bpmStr = bpm.toString();
-		const nextPulse = self[i + 1]?.[0] ?? lastPulse;
-		const duration = nextPulse - pulse;
+		if (bpm) {
+			const bpmStr = bpm.toString();
+			const nextPulse = self[i + 1]?.[0] ?? lastPulse;
+			const duration = nextPulse - pulse;
 
-		if (!bpmToPulseDuration[bpmStr]) {
-			bpmToPulseDuration[bpmStr] = duration;
-		} else {
-			bpmToPulseDuration[bpmStr] += duration;
+			if (!bpmToPulseDuration[bpmStr]) {
+				bpmToPulseDuration[bpmStr] = duration;
+			} else {
+				bpmToPulseDuration[bpmStr] += duration;
+			}
 		}
 	});
 
