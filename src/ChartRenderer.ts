@@ -3,6 +3,7 @@ import { Chart, ChartSection, LaserSection, Measure } from "./types";
 import {
 	createCanvas,
 	loadImage,
+	GlobalFonts,
 	type Canvas,
 	type SKRSContext2D,
 } from "@napi-rs/canvas";
@@ -27,6 +28,7 @@ import {
 	getScale,
 	scaleChartPulses,
 } from "./helpers";
+import path from "path";
 
 export class ChartRenderer {
 	chart: Chart;
@@ -40,6 +42,12 @@ export class ChartRenderer {
 	scale: number;
 
 	constructor(chart: Chart, mirror: boolean = false) {
+		// Uncomment for website usage
+		// GlobalFonts.registerFromPath(
+		// 	path.join(process.cwd(), "fonts/PixeloidMono.ttf"),
+		// 	"Pixeloid Mono"
+		// );
+
 		this.scale = getScale(chart);
 		this.chart = scaleChartPulses(chart, this.scale);
 		this.measureData = generateMeasureData(this.chart, this.scale);
