@@ -4,9 +4,7 @@ import { Chart, ChartSection, LaserSection, Measure } from "./types";
 
 // To simplify drawing, convert laser positions which are percentages [0, 1]
 // to pixel positions for the track
-export function convertLaserPositions(
-	lasers: [LaserSection[], LaserSection[]]
-) {
+export function convertLaserPositions(lasers: [LaserSection[], LaserSection[]]) {
 	for (const side of lasers) {
 		for (const section of side) {
 			const trackWidth = section[2] === 1 ? 46 : 92;
@@ -22,8 +20,7 @@ export function convertLaserPositions(
 export function generateMeasureData(chart: Chart, scale: number) {
 	const measureData: Measure[] = [];
 	const timeSigs = chart.beat.time_sig;
-	let timeSig =
-		timeSigs.filter(([measureIdx]) => measureIdx === 0).pop() ?? timeSigs[0];
+	let timeSig = timeSigs.filter(([measureIdx]) => measureIdx === 0).pop() ?? timeSigs[0];
 	let startPulse = 0;
 
 	for (let i = 0; i < chart.impl.endMeasure; i++) {
@@ -97,7 +94,7 @@ export function getChartSections(measureData: Measure[]) {
 }
 
 function getModeBPM(chart: Chart) {
-	const bpmToPulseDuration: { [bpm: string]: Pulse } = {};
+	const bpmToPulseDuration: Record<string, Pulse> = {};
 	const lastPulse = chart.impl.endMeasure * PULSE_RESOLUTION;
 	let modeBPM = chart.beat.bpm[0][1] ?? 0;
 	let mostPulses = -1;

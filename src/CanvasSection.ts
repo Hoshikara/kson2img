@@ -1,17 +1,6 @@
-import {
-	TRACK_ROLLOVER,
-	CANVAS_W,
-	CANVAS_H,
-	CANVAS_PADDING,
-	LAYER_ORDER,
-} from "./constants";
+import { TRACK_ROLLOVER, CANVAS_W, CANVAS_H, CANVAS_PADDING, LAYER_ORDER } from "./constants";
 import { ChartSection, Measure } from "./types";
-import {
-	createCanvas,
-	loadImage,
-	type Canvas,
-	type SKRSContext2D,
-} from "@napi-rs/canvas";
+import { createCanvas, loadImage, type Canvas, type SKRSContext2D } from "@napi-rs/canvas";
 
 export class CanvasSection {
 	canvas: Canvas;

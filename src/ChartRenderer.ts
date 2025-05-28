@@ -41,7 +41,7 @@ export class ChartRenderer {
 	mirror: boolean;
 	scale: number;
 
-	constructor(chart: Chart, mirror: boolean = false) {
+	constructor(chart: Chart, mirror = false) {
 		// Uncomment for website usage
 		// GlobalFonts.registerFromPath(
 		// 	path.join(process.cwd(), "fonts/PixeloidMono.ttf"),
@@ -99,8 +99,7 @@ export class ChartRenderer {
 			for (let j = LAYER_ORDER.Laser1; j < LAYER_ORDER.FXShort; j++) {
 				const layer = layers[j];
 				const laserIdx = j - LAYER_ORDER.Laser1;
-				const lasers = (this.chart.note?.laser?.[laserIdx] ??
-					[]) as LaserSection[];
+				const lasers = (this.chart.note?.laser?.[laserIdx] ?? []) as LaserSection[];
 				const curveTypes = this.chart.impl.laserCurveTypes[laserIdx];
 				const colors = this.mirror ? LASER_COLORS_MIRROR : LASER_COLORS;
 
@@ -247,12 +246,7 @@ export class ChartRenderer {
 
 			for (let j = 1; j <= measure.n; j++) {
 				ctx.beginPath();
-				ctx.fillRect(
-					x + LASER_LANE_W,
-					y - j * beatHeight,
-					TRACK_W - LASER_LANE_W * 2,
-					1
-				);
+				ctx.fillRect(x + LASER_LANE_W, y - j * beatHeight, TRACK_W - LASER_LANE_W * 2, 1);
 			}
 
 			ctx.textAlign = "right";
@@ -262,9 +256,7 @@ export class ChartRenderer {
 				ctx.fillText(`${measure.n}/${measure.d}`, x - 1, y + 3);
 			} else {
 				const prevMeasure = this.measureData[i - 1];
-				const distance = prevMeasure
-					? (measure.start - prevMeasure.start) * this.scale
-					: 0;
+				const distance = prevMeasure ? (measure.start - prevMeasure.start) * this.scale : 0;
 
 				if (i === 0 || distance > 3) {
 					ctx.fillStyle = "rgb(150, 150, 150)";
@@ -362,14 +354,8 @@ export class ChartRenderer {
 					}
 				} else if (!onlyLongs) {
 					if (isFx) {
-						const hasKeysound =
-							((keySounds && keySounds[laneIdx][noteIdx]) || 0) > 0;
-						const grad = ctx.createLinearGradient(
-							x + 1,
-							0,
-							x + (LANE_W * 2 - 3),
-							0
-						);
+						const hasKeysound = ((keySounds && keySounds[laneIdx][noteIdx]) || 0) > 0;
+						const grad = ctx.createLinearGradient(x + 1, 0, x + (LANE_W * 2 - 3), 0);
 
 						if (hasKeysound) {
 							grad.addColorStop(0, "rgb(250, 250, 70)");
@@ -523,10 +509,7 @@ export class ChartRenderer {
 								y - (isInside ? 1 : 0)
 							);
 						}
-						ctx.lineTo(
-							x2 - HALF_LASER + (isInside ? 1 : 0),
-							y - (isInside ? 1 : 0)
-						);
+						ctx.lineTo(x2 - HALF_LASER + (isInside ? 1 : 0), y - (isInside ? 1 : 0));
 
 						if (!flowsIntoCurve) {
 							ctx.lineTo(x2 - HALF_LASER + (isInside ? 1 : 0), y - SLAM_HEIGHT);
@@ -559,11 +542,7 @@ export class ChartRenderer {
 					} else if (isLast && isStraightSegment && isSmallSegmentAfterSlam) {
 						extendSegment = true;
 
-						pathFunc.call(
-							ctx,
-							x1 - HALF_LASER + (isInside ? 1 : 0),
-							y - SLAM_HEIGHT
-						);
+						pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y - SLAM_HEIGHT);
 					} else {
 						pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
 					}
@@ -600,10 +579,7 @@ export class ChartRenderer {
 
 						if (isLeftToRight) {
 							if (!flowsIntoCurve) {
-								ctx.lineTo(
-									x2 + HALF_LASER - (isInside ? 1 : 0),
-									y - SLAM_HEIGHT
-								);
+								ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - SLAM_HEIGHT);
 							}
 
 							ctx.lineTo(
