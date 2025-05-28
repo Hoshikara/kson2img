@@ -1,5 +1,5 @@
-import * as kson from '../kson-ts/types';
-import * as ksonImpl from '../kson-ts/impl';
+import * as kson from "../kson-ts/types";
+import * as ksonImpl from "../kson-ts/impl";
 
 // KSON implementation extensions
 export interface Chart extends ksonImpl.Chart {
@@ -13,21 +13,17 @@ export interface Chart extends ksonImpl.Chart {
 	};
 }
 
-export type ChartSection = {
+export interface ChartSection {
 	height: number;
 	numCols: number;
 	startIdx: number;
 	startPulse: kson.Pulse;
 	endIdx: number;
-};
+}
 
 export type LaserSection = [y: kson.Pulse, v: GraphSectionPoint[], w: number];
 
-export type GraphSectionPoint = [
-	ry: kson.Pulse,
-	v: kson.GraphValue,
-	curve: kson.GraphCurveValue
-];
+export type GraphSectionPoint = [ry: kson.Pulse, v: kson.GraphValue, curve: kson.GraphCurveValue];
 
 export interface Measure {
 	start: kson.Pulse;
