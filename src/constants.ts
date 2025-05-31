@@ -7,7 +7,8 @@ export const TRACK_W = LANE_W * 4 + LASER_LANE_W * 2 - 1;
 export const TRACK_ROLLOVER = 16;
 
 export const CANVAS_W = TRACK_X + TRACK_W + TRACK_X;
-export const CANVAS_H = 960;
+// 4 measures @ 4/4
+export const CANVAS_H = 4 * 192;
 // Empty space at the top and bottom of renders
 export const CANVAS_PADDING = 8;
 
