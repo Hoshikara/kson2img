@@ -53,9 +53,7 @@ export class ChartRenderer {
 		this.measureData = generateMeasureData(this.chart, this.scale);
 		this.mirror = mirror;
 
-		convertLaserPositions(
-			(this.chart.note?.laser ?? [[], []]) as [LaserSection[], LaserSection[]]
-		);
+		convertLaserPositions((this.chart.note?.laser ?? [[], []]) as [LaserSection[], LaserSection[]]);
 
 		this.chartSections = getChartSections(this.measureData);
 
@@ -103,15 +101,7 @@ export class ChartRenderer {
 				const curveTypes = this.chart.impl.laserCurveTypes[laserIdx];
 				const colors = this.mirror ? LASER_COLORS_MIRROR : LASER_COLORS;
 
-				this.drawLasers(
-					canvas,
-					layer[1],
-					startPulse,
-					lasers,
-					curveTypes,
-					colors[laserIdx],
-					false
-				);
+				this.drawLasers(canvas, layer[1], startPulse, lasers, curveTypes, colors[laserIdx], false);
 				this.drawLasers(
 					canvas,
 					layer[1],
@@ -284,12 +274,7 @@ export class ChartRenderer {
 
 					ctx.fillStyle = "rgba(255, 0, 0, 0.32)";
 					ctx.beginPath();
-					ctx.fillRect(
-						x + LASER_LANE_W,
-						y - start * this.scale - h,
-						TRACK_W - LASER_LANE_W * 2,
-						h
-					);
+					ctx.fillRect(x + LASER_LANE_W, y - start * this.scale - h, TRACK_W - LASER_LANE_W * 2, h);
 				}
 			}
 
@@ -465,16 +450,12 @@ export class ChartRenderer {
 
 				if (isSlam) {
 					const isLeftToRight = x1 < x2;
-					const flowsIntoCurve =
-						curveTypes[sectionIdx] && curveTypes[sectionIdx][segmentIdx] > 1;
+					const flowsIntoCurve = curveTypes[sectionIdx] && curveTypes[sectionIdx][segmentIdx] > 1;
 					const curveStartSegment = segments[segmentIdx + 1];
 
 					if (isLeftToRight) {
 						pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
-						ctx.lineTo(
-							x1 - HALF_LASER + (isInside ? 1 : 0),
-							y - SLAM_HEIGHT + (isInside ? 1 : 0)
-						);
+						ctx.lineTo(x1 - HALF_LASER + (isInside ? 1 : 0), y - SLAM_HEIGHT + (isInside ? 1 : 0));
 
 						if (flowsIntoCurve && curveStartSegment) {
 							const cx1 = curveStartSegment[1][0];
@@ -485,10 +466,7 @@ export class ChartRenderer {
 							// x2 < cx1 means the curve follows the direction of the slam
 							// otherwise it goes the opposite direction
 
-							ctx.lineTo(
-								cx1 + offset + (isInside ? 1 : 0),
-								y - SLAM_HEIGHT + (isInside ? 1 : 0)
-							);
+							ctx.lineTo(cx1 + offset + (isInside ? 1 : 0), y - SLAM_HEIGHT + (isInside ? 1 : 0));
 						} else {
 							ctx.lineTo(
 								x2 - HALF_LASER + (isInside ? 1 : 0),
@@ -498,16 +476,9 @@ export class ChartRenderer {
 					} else {
 						if (isInside) {
 							pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y);
-							ctx.lineTo(
-								x1 - HALF_LASER + (isInside ? 1 : 0),
-								y - (isInside ? 1 : 0)
-							);
+							ctx.lineTo(x1 - HALF_LASER + (isInside ? 1 : 0), y - (isInside ? 1 : 0));
 						} else {
-							pathFunc.call(
-								ctx,
-								x1 - HALF_LASER + (isInside ? 1 : 0),
-								y - (isInside ? 1 : 0)
-							);
+							pathFunc.call(ctx, x1 - HALF_LASER + (isInside ? 1 : 0), y - (isInside ? 1 : 0));
 						}
 						ctx.lineTo(x2 - HALF_LASER + (isInside ? 1 : 0), y - (isInside ? 1 : 0));
 
@@ -519,10 +490,7 @@ export class ChartRenderer {
 					if (segmentIdx === segments.length - 1) {
 						doesEndWithSlam = true;
 
-						ctx.lineTo(
-							x2 - HALF_LASER + (isInside ? 1 : 0),
-							y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
-						);
+						ctx.lineTo(x2 - HALF_LASER + (isInside ? 1 : 0), y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
 					}
 				} else {
 					const isLast = segmentIdx === segments.length - 1;
@@ -561,10 +529,7 @@ export class ChartRenderer {
 
 					if (segmentIdx === 0) {
 						if (doesEndWithSlam) {
-							ctx.lineTo(
-								x2 + HALF_LASER - (isInside ? 1 : 0),
-								y - (SLAM_HEIGHT + SLAM_END_HEIGHT)
-							);
+							ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - (SLAM_HEIGHT + SLAM_END_HEIGHT));
 						} else if (extendSegment) {
 							ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - SLAM_HEIGHT);
 						}
@@ -582,14 +547,8 @@ export class ChartRenderer {
 								ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - SLAM_HEIGHT);
 							}
 
-							ctx.lineTo(
-								x2 + HALF_LASER - (isInside ? 1 : 0),
-								y - (isInside ? 1 : 0)
-							);
-							ctx.lineTo(
-								x1 + HALF_LASER - (isInside ? 1 : 0),
-								y - (isInside ? 1 : 0)
-							);
+							ctx.lineTo(x2 + HALF_LASER - (isInside ? 1 : 0), y - (isInside ? 1 : 0));
+							ctx.lineTo(x1 + HALF_LASER - (isInside ? 1 : 0), y - (isInside ? 1 : 0));
 
 							if (isInside) {
 								ctx.lineTo(x1 + HALF_LASER - (isInside ? 1 : 0), y);
@@ -599,10 +558,7 @@ export class ChartRenderer {
 								const cx1 = prevCurveSegment[1][0];
 								const offset = cx1 < x2 ? -HALF_LASER : HALF_LASER;
 
-								ctx.lineTo(
-									cx1 + offset + (isInside ? 1 : 0),
-									y - SLAM_HEIGHT + (isInside ? 1 : 0)
-								);
+								ctx.lineTo(cx1 + offset + (isInside ? 1 : 0), y - SLAM_HEIGHT + (isInside ? 1 : 0));
 							}
 
 							ctx.lineTo(

@@ -93,9 +93,28 @@ export function getChartSections(measureData: Measure[]) {
 	return sections;
 }
 
+function getLastPulse(chart: Chart) {
+	const timeSigs = chart.beat.time_sig;
+	let timeSig = timeSigs.filter(([measureIdx]) => measureIdx === 0).pop() ?? timeSigs[0];
+	let pulse = 0;
+
+	for (let i = 0; i < chart.impl.endMeasure; i++) {
+		const newTimeSig = timeSigs.filter((timeSig) => timeSig[0] === i).pop();
+
+		timeSig = newTimeSig ?? timeSig;
+
+		const beatHeight = PULSE_RESOLUTION / timeSig[1][1];
+		const length = beatHeight * timeSig[1][0];
+
+		pulse += length;
+	}
+
+	return pulse;
+}
+
 function getModeBPM(chart: Chart) {
 	const bpmToPulseDuration: Record<string, Pulse> = {};
-	const lastPulse = chart.impl.endMeasure * PULSE_RESOLUTION;
+	const lastPulse = getLastPulse(chart);
 	let modeBPM = chart.beat.bpm[0][1] ?? 0;
 	let mostPulses = -1;
 
